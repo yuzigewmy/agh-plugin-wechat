@@ -1,0 +1,11 @@
+{
+  "node": "v24.20.0",
+  "apiRange": "^5.8.0",
+  "bridge": "host-owned",
+  "bundled": [
+    "@agnes/channel-wechat",
+    "dijkstrajs",
+    "pngjs",
+    "qrcode"
+  ]
+}

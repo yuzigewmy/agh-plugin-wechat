@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.3 — 2026-11-09
+
+- Prepare the independent WeChat channel for Git-based AGH marketplace installation.
+- Provide English/Chinese package metadata, repository links, keywords and explicit AGH/Extension API requirements.
+- Commit the complete portable runtime and local icon with third-party notices.
+- Keep generated SDK type mappings out of tracked files; installation requires no local AGH source tree.
+- Preserve existing transport, credential, binding and attachment behavior.

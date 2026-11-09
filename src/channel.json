@@ -1,0 +1,45 @@
+{
+  "id": "wechat",
+  "displayName": "微信",
+  "version": "0.1.3",
+  "connection": {
+    "modes": [
+      "longpoll"
+    ],
+    "default": "longpoll"
+  },
+  "capabilities": {
+    "edit": false,
+    "card": false,
+    "thread": false,
+    "attachment": true,
+    "reactions": false,
+    "typing": false,
+    "voice": true
+  },
+  "credentials": {
+    "required": [
+      "account"
+    ],
+    "optional": [],
+    "exposes": []
+  },
+  "limits": {
+    "textChars": 2000,
+    "cardBytes": 30000,
+    "editWindowMs": 0,
+    "rate": {
+      "perChatPerMin": 20,
+      "perAccountPerSec": 10
+    }
+  },
+  "events": {
+    "supported": [
+      "message"
+    ]
+  },
+  "displayNames": {
+    "en": "WeChat",
+    "zh-CN": "微信"
+  }
+}
