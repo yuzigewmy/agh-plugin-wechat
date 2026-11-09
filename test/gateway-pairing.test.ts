@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http'
 import { WechatAdapter } from '../src/adapter.js'
 import { wechatProvider } from '../src/index.js'
 import { Script } from 'node:vm'
@@ -42,7 +43,7 @@ it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, commit
   )
   const sent = await adapter.send({chatId:account.userId,deliveryKey:'stable-id'}, {blocks:[{kind:'text',markdown:'reply'}]})
   expect(requests.at(-1)?.body).toMatchObject({
-    base_info: { bot_agent: 'AgnesHarness/0.1.4' },
+    base_info: { bot_agent: 'AgnesHarness/0.1.5' },
     msg: {
       context_token: 'private-context',
       client_id: sent.messageId,
@@ -178,6 +179,20 @@ it('serves a private local QR page with syntactically valid JS and explicit cred
     const html = await fetch(login.url)
     expect(html.status).toBe(200)
     expect(html.headers.get('cache-control')).toBe('no-store')
+    const navigate = (path: string, headers: Record<string, string>) => new Promise<number>((resolve, reject) => {
+      const request = httpRequest(path, { headers }, response => { response.resume(); response.once('end', () => resolve(response.statusCode!)) })
+      request.once('error', reject); request.end()
+    })
+    for (const site of ['same-site', 'cross-site']) {
+      const navigation = { 'Sec-Fetch-Site': site, 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-User': '?1' }
+      expect(await navigate(login.url, navigation)).toBe(200)
+      expect(await navigate(login.url + 'credential', navigation)).toBe(403)
+      expect(await navigate(origin + '/wrong/', navigation)).toBe(403)
+      expect(await navigate(login.url, { ...navigation, 'Sec-Fetch-Dest': 'iframe' })).toBe(403)
+      expect(await navigate(login.url, { ...navigation, 'Sec-Fetch-Mode': 'cors' })).toBe(403)
+      expect(await navigate(login.url, { ...navigation, 'Sec-Fetch-User': '?0' })).toBe(403)
+      expect(await navigate(login.url, { ...navigation, Host: 'evil.test' })).toBe(403)
+    }
     const js = await (await fetch(login.url + 'app.js')).text()
     expect(() => new Script(js)).not.toThrow()
     expect((await fetch(login.url + 'credential')).status).toBe(403)

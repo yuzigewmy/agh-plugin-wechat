@@ -1,3 +1,10 @@
+## 0.1.5
+
+- Document the exact QR settings entry, manual credential saving and session binding in the bilingual plugin detail descriptions and linked guides.
+
+- Fix ORIGIN refusal when opening QR authorization from Harness on another port.
+- Permit only a user-activated top-level navigation to the private authorization document; retain same-origin API, credential export, host and frame checks.
+
 ## 0.1.4
 
 - Add a plugin-owned WeChat QR authorization entry under Settings, using existing AGH profile services and managed loopback resources.

@@ -1,3 +1,11 @@
+## 0.1.5 authorization navigation verification
+
+- Node v24.20.0 via the AGH toolchain entry. Typecheck and all 36 plugin tests passed.
+- The added navigation case failed with HTTP 403 before the fix and passed afterwards. Tests retain rejection of foreign API requests, incorrect Host/path, embedded documents and requests without user activation.
+- Real Chrome: click a noreferrer/blank link from another loopback port, display the authorization page, complete synthetic QR confirmation, manually export the synthetic credential and clear it.
+- Isolated Harness: pack/install/enable the plugin, open its actual settings entry without an active session, resolve the profile login page, and verify desktop, 390px and English UI with no browser errors. The test home was disposed; no live user home was used.
+- Real WeChat account authorization remains for the user to verify. No claim of macOS/Linux execution.
+
 # Validation boundaries
 
 Implementation target: AGH Extension API 5.8.0, personal WeChat iLink (not WeCom), Windows development environment, Node v24.20.0, pnpm 10.34.5.

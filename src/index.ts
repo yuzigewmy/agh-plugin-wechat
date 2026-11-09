@@ -6,7 +6,7 @@ import { registerLogin } from './login-runtime.js'
 import { RealGateway } from './gateway.js'
 export const wechatProvider: ChannelProvider = {
   id: 'wechat',
-  version: '0.1.4',
+  version: '0.1.5',
   manifest: manifestJson as ChannelProvider['manifest'],
   configSchema: { type: 'object', additionalProperties: false, properties: {} },
   create({ config }) {

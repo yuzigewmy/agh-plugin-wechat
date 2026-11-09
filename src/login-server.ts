@@ -35,10 +35,16 @@ export async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 60000, 
       'Content-Security-Policy',
       "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     )
+    // A user may open the private page from Harness on a different port. Only
+    // its exact HTML document may cross origins; API and asset requests stay same-origin.
+    const navigation = req.method === 'GET' && req.url === prefix + '/' &&
+      req.headers['sec-fetch-mode'] === 'navigate' &&
+      req.headers['sec-fetch-dest'] === 'document' &&
+      req.headers['sec-fetch-user'] === '?1'
     if (
       req.headers.host !== new URL(origin).host ||
       (req.headers['sec-fetch-site'] &&
-        !['same-origin', 'none'].includes(String(req.headers['sec-fetch-site'])))
+        !['same-origin', 'none'].includes(String(req.headers['sec-fetch-site'])) && !navigation)
     )
       return respond(403, { error: 'ORIGIN' })
     const path = req.url

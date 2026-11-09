@@ -1,8 +1,8 @@
 # WeChat channel plugin
 
-## Authorize from Harness (0.1.4)
+## Authorize from Harness
 
-After installing, trusting and enabling the plugin, open **Settings → Extensions → WeChat → WeChat QR authorization**. Click **Open QR authorization** to open the plugin's private loopback page in a separate browser tab. No terminal command is needed.
+After installing, trusting and enabling the plugin, open **Settings → Extensions → WeChat QR authorization**. Click **Open QR authorization** to open the plugin's private loopback page in a separate browser tab. No terminal command is needed.
 
 Scan with personal WeChat, confirm on your phone, and enter the verification code if requested. Copy the credential and manually create it under **Settings → Permissions → Credentials**. Select that saved credential in the session's WeChat channel connection dialog, then select a chat target and bind. Clear the temporary authorization after copying. The existing local QR page currently uses Chinese labels.
 
@@ -16,7 +16,7 @@ English | [简体中文](README.zh-CN.md)
 
 ![WeChat](assets/wechat.png)
 
-`@agnes/channel-wechat` **0.1.3**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
+`@agnes/channel-wechat` **0.1.5**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
 
 ## Requirements
 
@@ -27,18 +27,18 @@ AGH contract version >=0.1.0 **with the unified channel bridge and Extension API
 Once listed, install through **Plugins → Market** and review its permissions. You can also inspect and install this release directly:
 
 ```sh
-agh plugins add git:https://github.com/lzc970718/agh-plugin-wechat.git#v0.1.3
+agh plugins add git:https://github.com/lzc970718/agh-plugin-wechat.git#main
 ```
 
 Tags resolve to immutable Git commits. Release commits include the complete `dist/` runtime, local icon and third-party notices; consumers do not need npm install or a sibling AGH checkout. A `.tgz` archive can also be installed from **Plugins → Add plugin**. Inspect the requested network, credential, storage and managed-service capabilities before trusting and enabling it.
 
 ## Connect a conversation
 
-This connects personal WeChat through the iLink bot interface, not WeCom. Run `node dist/login.mjs` from this repository or an extracted release archive. Open the printed loopback URL, scan and confirm, then explicitly copy the returned JSON into one AGH credential. Stop the helper afterwards. The helper does not modify AGH credential files. QR availability depends on the account and platform.
+Use **Settings → Extensions → WeChat QR authorization** as described above. This is in the global Harness settings, not the Settings tab in the plugin detail page. As an optional fallback, run `node dist/login.mjs` from this repository or an extracted archive, open the printed loopback URL, scan and copy the entire JSON into one AGH credential, then stop the helper. QR availability depends on the account and platform.
 
 1. Create an AGH conversation, then choose **Channels → WeChat** beside the composer.
 2. Select saved credentials and provider options, save the connection and complete native approval. Instance identity, workspace and agent follow the conversation.
-3. Send a new message to the configured bot (mention it in supported groups), then refresh the observed chat targets in AGH.
+3. Send a new message to the WeChat bot contact associated with the scanned account, then refresh the observed chat targets in AGH.
 4. Select and explicitly confirm the target. Only new messages after binding are synchronized. Manage, unbind or move connections from **Plugins → Channels**.
 
 The host owns authorization, credentials, session routing, lifecycle, bindings and delivery receipts. AGH-originated user text is forwarded with a source marker by the bot, not impersonated as a platform user. Native approvals stay in AGH. See the [Chinese guide](README.zh-CN.md) for platform setup, attachment limits, recovery and supported features.

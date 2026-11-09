@@ -4578,7 +4578,7 @@ var import_qrcode = __toESM(require_lib(), 1);
 
 // src/wire.ts
 import { randomBytes } from "node:crypto";
-var VERSION = "0.1.4";
+var VERSION = "0.1.5";
 var OFFICIAL = "https://ilinkai.weixin.qq.com";
 var WechatError = class extends Error {
   constructor(code) {
@@ -4820,7 +4820,8 @@ async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4, port = 0)
       "Content-Security-Policy",
       "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     );
-    if (req.headers.host !== new URL(origin).host || req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(String(req.headers["sec-fetch-site"])))
+    const navigation = req.method === "GET" && req.url === prefix + "/" && req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document" && req.headers["sec-fetch-user"] === "?1";
+    if (req.headers.host !== new URL(origin).host || req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(String(req.headers["sec-fetch-site"])) && !navigation)
       return respond(403, { error: "ORIGIN" });
     const path = req.url;
     if (req.method === "GET" && path === "/health") return respond(200, { ready: true });
