@@ -1,6 +1,6 @@
 {
   "name": "@agnes/channel-wechat",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -17,7 +17,9 @@
     "VALIDATION.md",
     "assets",
     "README.zh-CN.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "client",
+    "agnes.client.json"
   ],
   "scripts": {
     "build": "node build.mjs",
@@ -151,6 +153,25 @@
                 "kind": "in-process"
               },
               "listeners": [],
+              "healthPath": "/health",
+              "startupTimeoutMs": 30000,
+              "shutdownTimeoutMs": 5000,
+              "apiVersion": "1.0.0",
+              "requires": []
+            },
+            {
+              "id": "wechatlogin",
+              "scope": "profile",
+              "artifact": {
+                "kind": "in-process"
+              },
+              "listeners": [
+                {
+                  "name": "http",
+                  "host": "127.0.0.1",
+                  "port": "auto"
+                }
+              ],
               "healthPath": "/health",
               "startupTimeoutMs": 30000,
               "shutdownTimeoutMs": 5000,
@@ -407,13 +428,139 @@
                 "requiresApproval": "never",
                 "approvalScopes": []
               }
+            },
+            {
+              "name": "wechatlogin.status",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "query"
+            },
+            {
+              "name": "wechatlogin.configuration",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "query"
+            },
+            {
+              "name": "wechatlogin.check",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "query"
+            },
+            {
+              "name": "wechatlogin.retry",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "effect",
+              "effectPolicy": {
+                "isDestructive": true,
+                "isOpenWorld": true,
+                "replay": "never",
+                "requiresApproval": "always",
+                "approvalScopes": []
+              }
+            },
+            {
+              "name": "wechatlogin.reconcile",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "effect",
+              "effectPolicy": {
+                "isDestructive": true,
+                "isOpenWorld": true,
+                "replay": "never",
+                "requiresApproval": "always",
+                "approvalScopes": []
+              }
+            },
+            {
+              "name": "wechatlogin.configure",
+              "scope": "profile",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {},
+              "timeoutMs": 30000,
+              "maxResultBytes": 65536,
+              "kind": "effect",
+              "effectPolicy": {
+                "isDestructive": true,
+                "isOpenWorld": true,
+                "replay": "never",
+                "requiresApproval": "always",
+                "approvalScopes": []
+              }
+            },
+            {
+              "name": "wechat.loginlocation",
+              "scope": "profile",
+              "kind": "query",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "outputSchema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "timeoutMs": 5000,
+              "maxResultBytes": 1024
             }
-          ]
+          ],
+          "ui": true
         }
       }
     ],
     "provides": [
-      "service"
+      "service",
+      "ui"
     ],
     "metadata": {
       "displayName": "WeChat channel",
@@ -426,10 +573,16 @@
           "description": "个人微信 iLink 渠道，提供本机扫码工具；不是企业微信。 需要宿主统一渠道桥与 Extension API ^5.8.0。"
         }
       }
-    }
+    },
+    "clientDescriptors": [
+      {
+        "rowId": "ext:agnes.channel-wechat",
+        "path": "./agnes.client.json"
+      }
+    ]
   },
   "bin": {
-    "agh-wechat-login": "./dist/login.mjs"
+    "agh-wechatlogin": "./dist/login.mjs"
   },
   "description": "Personal WeChat iLink channel with a local QR login helper. Not WeCom.",
   "homepage": "https://github.com/lzc970718/agh-plugin-wechat#readme",

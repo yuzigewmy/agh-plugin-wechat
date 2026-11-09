@@ -1,3 +1,15 @@
+# WeChat channel plugin
+
+## Authorize from Harness (0.1.4)
+
+After installing, trusting and enabling the plugin, open **Settings → Extensions → WeChat → WeChat QR authorization**. Click **Open QR authorization** to open the plugin's private loopback page in a separate browser tab. No terminal command is needed.
+
+Scan with personal WeChat, confirm on your phone, and enter the verification code if requested. Copy the credential and manually create it under **Settings → Permissions → Credentials**. Select that saved credential in the session's WeChat channel connection dialog, then select a chat target and bind. Clear the temporary authorization after copying. The existing local QR page currently uses Chinese labels.
+
+The plugin uses existing settings, profile-query and managed-resource APIs; the channel bridge is unchanged. The loopback listener is reviewed and automatically stopped on disable, uninstall or replacement. Temporary authorization expires and is kept only in memory, never automatically written to the credential store or plugin files. Open it on the computer running Harness; remote browsers cannot use the loopback URL. Tabs share one temporary authorization; use one at a time. Upgrading requires review of the added UI, service and listener declarations. The CLI helper remains available.
+
+---
+
 # AGH WeChat channel
 
 English | [简体中文](README.zh-CN.md)

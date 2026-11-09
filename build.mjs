@@ -17,6 +17,7 @@ const channelIcon={name:'channel-icon',setup(builder){builder.onLoad({filter:/[\
 const results=[]
 results.push(await build({...common,plugins:[channelIcon],entryPoints:['src/index.ts'],outfile:'dist/index.mjs'}))
 results.push(await build({...common,entryPoints:['src/login-cli.ts'],outfile:'dist/login.mjs'}))
+await build({absWorkingDir:here,bundle:true,platform:'browser',format:'esm',target:'es2022',entryPoints:['client/index.js'],outfile:'dist/client.js',external:['react','@agnes/web-ui']})
 const seen=new Set()
 let notice='AGH WeChat channel plugin. Apache-2.0.\nIndependent personal-WeChat iLink adapter using the public AGH channel contract.\n'
 for(const result of results)for(const input of Object.keys(result.metafile.inputs)){

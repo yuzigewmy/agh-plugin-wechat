@@ -1,3 +1,9 @@
+## 0.1.4
+
+- Add a plugin-owned WeChat QR authorization entry under Settings, using existing AGH profile services and managed loopback resources.
+- Keep credential copying and saving manual; clear temporary authorization on expiry or plugin shutdown.
+- Preserve the standalone CLI helper. No Harness channel bridge changes.
+
 # Changelog
 
 ## 0.1.3 — 2026-11-09

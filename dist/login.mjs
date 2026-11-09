@@ -4578,7 +4578,7 @@ var import_qrcode = __toESM(require_lib(), 1);
 
 // src/wire.ts
 import { randomBytes } from "node:crypto";
-var VERSION = "0.1.3";
+var VERSION = "0.1.4";
 var OFFICIAL = "https://ilinkai.weixin.qq.com";
 var WechatError = class extends Error {
   constructor(code) {
@@ -4794,16 +4794,17 @@ var Pairing = class {
 var script = String.raw`const root=location.pathname.replace(/\/$/,'');let state='idle',timer,working=false;
 const $=id=>document.getElementById(id);const labels={idle:'准备扫码',wait:'请用个人微信扫码并确认',scaned:'已扫码，请在手机上确认',confirmed:'授权成功。请复制授权凭据，保存到 AGH 凭据管理。',expired:'二维码已过期，请重新获取',need_verifycode:'请填写手机显示的验证码',verify_code_blocked:'验证次数过多，请重新获取二维码',binded_redirect:'机器人已绑定，未发放新凭据。请使用已有 AGH 凭据，或在微信解除绑定后重试。'};
 async function call(path,data={}){const response=await fetch(root+'/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const value=await response.json();if(!response.ok)throw Error(value.error||'REQUEST');return value}
-function render(value){state=value.status;$('status').textContent=labels[state]||state;$('qr').src=value.image||'';$('qr').hidden=!value.image;$('verify').hidden=state!=='need_verifycode';$('copy').hidden=state!=='confirmed'}
+function render(value){state=value.status;$('status').textContent=labels[state]||state;$('qr').src=value.image||'';$('qr').hidden=!value.image;$('verify').hidden=state!=='need_verifycode';$('copy').hidden=state!=='confirmed';if(state!=='confirmed'){$('value').value='';$('value').hidden=true}}
 async function poll(){if(working||!['wait','scaned'].includes(state))return;working=true;try{render(await call('poll'))}catch(e){$('status').textContent='连接暂时失败：'+e.message}finally{working=false;if(['wait','scaned'].includes(state))timer=setTimeout(poll,1000)}}
 $('begin').onclick=async()=>{clearTimeout(timer);if(working)return;working=true;try{render(await call('begin'))}catch(e){$('status').textContent=e.message}finally{working=false;timer=setTimeout(poll,500)}};
 $('submit').onclick=async()=>{if(working)return;working=true;try{render(await call('poll',{verify:$('code').value}));$('code').value=''}catch(e){$('status').textContent=e.message}finally{working=false;timer=setTimeout(poll,500)}};
 $('copy').onclick=async()=>{try{const result=await call('credential');$('value').value=result.value;$('value').hidden=false;try{await navigator.clipboard.writeText(result.value);$('status').textContent='已复制，请到 AGH 新建凭据粘贴保存。'}catch{$('status').textContent='请手动复制下方授权凭据。'}}catch(e){$('status').textContent=e.message}};
+$('clear').onclick=async()=>{clearTimeout(timer);try{render(await call('cancel'))}catch{$('status').textContent='清除失败，请重试'}};
 call('status').then(render).catch(()=>{});`;
 var html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AGH \u5FAE\u4FE1\u626B\u7801\u6388\u6743</title>
 <style>body{margin:0;background:#f5f6f7;color:#202124;font:16px system-ui,sans-serif}main{max-width:520px;margin:6vh auto;background:white;border:1px solid #e5e7eb;border-radius:20px;padding:32px}h1{font-size:24px;margin-top:0}p{line-height:1.7;color:#5f6368}button{padding:10px 18px;border:1px solid #ddd;border-radius:8px;background:white;cursor:pointer}#begin{background:#07a95b;color:white;border:0}img{display:block;margin:20px auto;width:280px;height:280px}textarea{box-sizing:border-box;width:100%;height:120px;margin-top:16px}input{padding:10px;max-width:160px}#status{min-height:48px}small{display:block;margin-top:20px;color:#687079}</style>
-<main><h1>\u8FDE\u63A5\u4E2A\u4EBA\u5FAE\u4FE1</h1><p>\u4F7F\u7528\u4E2A\u4EBA\u5FAE\u4FE1\u626B\u63CF\u4E8C\u7EF4\u7801\uFF0C\u5728\u624B\u673A\u4E0A\u786E\u8BA4\u6388\u6743\u3002\u6B64\u9875\u9762\u4EC5\u5728\u672C\u673A\u8FD0\u884C\u3002</p><button id="begin">\u83B7\u53D6 / \u5237\u65B0\u4E8C\u7EF4\u7801</button><img id="qr" alt="\u5FAE\u4FE1\u6388\u6743\u4E8C\u7EF4\u7801" hidden><p id="status" role="status">\u51C6\u5907\u626B\u7801</p><div id="verify" hidden><input id="code" inputmode="numeric" autocomplete="one-time-code" aria-label="\u624B\u673A\u9A8C\u8BC1\u7801"><button id="submit">\u63D0\u4EA4\u9A8C\u8BC1\u7801</button></div><button id="copy" hidden>\u590D\u5236\u6388\u6743\u51ED\u636E</button><textarea id="value" aria-label="\u5FAE\u4FE1\u6388\u6743\u51ED\u636E" readonly hidden></textarea><small>\u6388\u6743\u540E\uFF1AAGH \u2192 \u7BA1\u7406\u51ED\u636E \u2192 \u65B0\u5EFA\u51ED\u636E\uFF0C\u5C06\u590D\u5236\u5185\u5BB9\u7C98\u8D34\u5230\u5BC6\u94A5\u503C\u3002\u7136\u540E\u5728\u5FAE\u4FE1\u6E20\u9053\u8FDE\u63A5\u4E2D\u9009\u62E9\u8BE5\u51ED\u636E\u3002\u8BF7\u52FF\u5C06\u6388\u6743\u51ED\u636E\u53D1\u9001\u5230\u804A\u5929\u6216\u653E\u8FDB\u63D2\u4EF6\u76EE\u5F55\u3002\u5173\u95ED\u5DE5\u5177\u540E\uFF0C\u672C\u9875\u5185\u5B58\u4E2D\u7684\u6388\u6743\u4FE1\u606F\u4F1A\u6E05\u9664\u3002</small></main><script src="./app.js"></script></html>`;
-async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4) {
+<main><h1>\u8FDE\u63A5\u4E2A\u4EBA\u5FAE\u4FE1</h1><p>\u4F7F\u7528\u4E2A\u4EBA\u5FAE\u4FE1\u626B\u63CF\u4E8C\u7EF4\u7801\uFF0C\u5728\u624B\u673A\u4E0A\u786E\u8BA4\u6388\u6743\u3002\u6B64\u9875\u9762\u4EC5\u5728\u672C\u673A\u8FD0\u884C\u3002</p><button id="begin">\u83B7\u53D6 / \u5237\u65B0\u4E8C\u7EF4\u7801</button><img id="qr" alt="\u5FAE\u4FE1\u6388\u6743\u4E8C\u7EF4\u7801" hidden><p id="status" role="status">\u51C6\u5907\u626B\u7801</p><div id="verify" hidden><input id="code" inputmode="numeric" autocomplete="one-time-code" aria-label="\u624B\u673A\u9A8C\u8BC1\u7801"><button id="submit">\u63D0\u4EA4\u9A8C\u8BC1\u7801</button></div><button id="clear">\u6E05\u9664\u672C\u6B21\u6388\u6743</button><button id="copy" hidden>\u590D\u5236\u6388\u6743\u51ED\u636E</button><textarea id="value" aria-label="\u5FAE\u4FE1\u6388\u6743\u51ED\u636E" readonly hidden></textarea><small>\u6388\u6743\u540E\uFF1AAGH \u2192 \u7BA1\u7406\u51ED\u636E \u2192 \u65B0\u5EFA\u51ED\u636E\uFF0C\u5C06\u590D\u5236\u5185\u5BB9\u7C98\u8D34\u5230\u5BC6\u94A5\u503C\u3002\u7136\u540E\u5728\u5FAE\u4FE1\u6E20\u9053\u8FDE\u63A5\u4E2D\u9009\u62E9\u8BE5\u51ED\u636E\u3002\u8BF7\u52FF\u5C06\u6388\u6743\u51ED\u636E\u53D1\u9001\u5230\u804A\u5929\u6216\u653E\u8FDB\u63D2\u4EF6\u76EE\u5F55\u3002\u672C\u6B21\u6388\u6743\u4FE1\u606F\u4EC5\u4E34\u65F6\u4FDD\u5B58\u5728\u5185\u5B58\u4E2D\uFF1B\u70B9\u51FB\u201C\u6E05\u9664\u672C\u6B21\u6388\u6743\u201D\u3001\u5230\u671F\u6216\u505C\u7528\u63D2\u4EF6\u540E\u6E05\u9664\u3002</small></main><script src="./app.js"></script></html>`;
+async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4, port = 0) {
   const nonce = randomBytes2(24).toString("hex"), prefix = "/" + nonce;
   let origin = "", url = "";
   const server = createServer(async (req, res) => {
@@ -4822,6 +4823,7 @@ async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4) {
     if (req.headers.host !== new URL(origin).host || req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(String(req.headers["sec-fetch-site"])))
       return respond(403, { error: "ORIGIN" });
     const path = req.url;
+    if (req.method === "GET" && path === "/health") return respond(200, { ready: true });
     if (req.method === "GET" && path === prefix + "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(html);
@@ -4843,6 +4845,9 @@ async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4) {
       }
       const body = JSON.parse(input || "{}");
       switch (path.slice(prefix.length + 1)) {
+        case "cancel":
+          pair.cancel();
+          return respond(200, pair.snapshot());
         case "status":
           return respond(200, pair.snapshot());
         case "begin":
@@ -4861,20 +4866,24 @@ async function serveLogin(pair = new Pairing(), lifetimeMs = 10 * 6e4) {
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
+    server.listen(port, "127.0.0.1", resolve);
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new WechatError("LISTEN");
   origin = `http://127.0.0.1:${address.port}`;
   url = origin + prefix + "/";
+  let closing;
+  const expiry = setInterval(() => pair.snapshot(), 3e4);
+  expiry.unref();
   let timer;
-  const close = async () => {
+  const close = () => closing ??= (async () => {
     clearTimeout(timer);
+    clearInterval(expiry);
     pair.cancel();
     server.closeAllConnections();
-    await new Promise((resolve) => server.close(() => resolve()));
-  };
-  timer = setTimeout(() => void close(), lifetimeMs);
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  })();
+  if (lifetimeMs > 0) timer = setTimeout(() => void close(), lifetimeMs);
   return { url, close };
 }
 

@@ -42,7 +42,7 @@ it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, commit
   )
   const sent = await adapter.send({chatId:account.userId,deliveryKey:'stable-id'}, {blocks:[{kind:'text',markdown:'reply'}]})
   expect(requests.at(-1)?.body).toMatchObject({
-    base_info: { bot_agent: 'AgnesHarness/0.1.3' },
+    base_info: { bot_agent: 'AgnesHarness/0.1.4' },
     msg: {
       context_token: 'private-context',
       client_id: sent.messageId,
@@ -203,8 +203,11 @@ it('serves a private local QR page with syntactically valid JS and explicit cred
     await call('poll')
     expect(await (await call('status')).text()).not.toMatch(/synthetic-token|botToken/)
     expect(await (await call('credential')).json()).toEqual({ value: JSON.stringify(account) })
+    expect(await (await fetch(origin + '/health')).json()).toEqual({ ready: true })
+    expect(await (await call('cancel')).json()).toMatchObject({ status: 'idle', image: '' })
+    expect((await call('credential')).status).toBe(400)
   } finally {
-    await login.close()
+    await Promise.all([login.close(), login.close()])
   }
   expect(() => pair.exportCredential()).toThrow('NOT_CONFIRMED')
 })

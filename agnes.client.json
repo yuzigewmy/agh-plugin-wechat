@@ -1,0 +1,14 @@
+{
+  "client": {
+    "entry": "./dist/client.js",
+    "styles": [
+      "./client/login.css"
+    ],
+    "slots": [],
+    "services": [
+      "wechat.loginlocation"
+    ],
+    "projections": [],
+    "lifetime": "profile"
+  }
+}
