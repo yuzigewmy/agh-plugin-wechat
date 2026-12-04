@@ -29,6 +29,28 @@ it('imports original bytes and lossless identity without exposing reply context 
     await adapter.disconnect()
   }
 })
+it('routes assistant control commands as commands and keeps attached messages as input', async () => {
+  const gateway = new FakeGateway()
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  const events: MessageEvent[] = []
+  await adapter.connect(options(events))
+  try {
+    const command = { type: 1, text_item: { text: '/preset code' } }
+    await gateway.emit(payload([command]))
+    await gateway.emit({
+      ...payload([command, { type: 2, image_item: { media: { encrypt_query_param: 'test' } } }]),
+      message_id: '2',
+    })
+    const context = { tenant: 'tenant', agent: 'default' }
+    expect(adapter.toSession(events[0]!, context)).toMatchObject({
+      kind: 'command',
+      command: { name: 'preset', args: ['code'] },
+    })
+    expect(adapter.toSession(events[1]!, context)).toMatchObject({ kind: 'message' })
+  } finally {
+    await adapter.disconnect()
+  }
+})
 it('discovers the verified owner before receiving messages, and sends only with a valid reply context', async () => {
   const gateway = new FakeGateway(),
     adapter = new WechatAdapter(wechatProvider.manifest, gateway),

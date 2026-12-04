@@ -22,7 +22,7 @@ English | [简体中文](README.zh-CN.md)
 
 ![WeChat](assets/wechat.png)
 
-`@agnes/channel-wechat` **0.1.6**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
+`@agnes/channel-wechat` **0.1.7**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
 
 ## Requirements
 
@@ -30,13 +30,15 @@ This plugin build requires AGH with native QR session binding, the unified chann
 
 ## Install
 
-Once listed, install through **Plugins → Market** and review its permissions. You can also inspect and install this release directly:
+Once listed, install through **Plugins → Market** and review its permissions. You can also inspect and install the latest published release directly:
 
 ```sh
 agh plugins add git:https://github.com/yuzigewmy/agh-plugin-wechat.git#v0.1.6
 ```
 
 Tags resolve to immutable Git commits. Release commits include the complete `dist/` runtime, local icon and third-party notices; consumers do not need npm install or a sibling AGH checkout. A `.tgz` archive can also be installed from **Plugins → Add plugin**. Inspect the requested network, credential, storage and managed-service capabilities before trusting and enabling it.
+
+Send /help in the bot chat for available controls. Generated images, MP4 videos and published files are delivered directly in WeChat within the 20 MiB attachment limit.
 
 ## Use an existing credential
 

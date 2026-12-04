@@ -1,3 +1,8 @@
+## 0.1.7
+
+- Deliver generated images, MP4 videos, and files in WeChat via iLink encrypted media upload.
+- Route private assistant control commands through the AGH channel bridge.
+
 ## 0.1.6
 
 - Support native QR authorization and session binding in compatible AGH builds, including phone verification when requested.

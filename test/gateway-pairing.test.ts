@@ -1,3 +1,4 @@
+import { createDecipheriv, createHash } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { WechatAdapter } from '../src/adapter.js'
 import { wechatProvider } from '../src/index.js'
@@ -7,7 +8,7 @@ import { RealGateway } from '../src/gateway.js'
 import { serveLogin } from '../src/login-server.js'
 import { Pairing } from '../src/pairing.js'
 import { Api } from '../src/wire.js'
-import { account, payload } from './helpers.js'
+import { account, payload, png } from './helpers.js'
 
 function pending(signal: AbortSignal | undefined | null): Promise<Response> {
   return new Promise((_resolve, reject) => {
@@ -52,7 +53,7 @@ it.each([{ ret: 0 }, {}, { errcode: 0 }])('polls and sends with optional success
   )
   const sent = await adapter.send({chatId:account.userId,deliveryKey:'stable-id'}, {blocks:[{kind:'text',markdown:'reply'}]})
   expect(requests.at(-1)?.body).toMatchObject({
-    base_info: { bot_agent: 'AgnesHarness/0.1.5' },
+    base_info: { bot_agent: 'AgnesHarness/0.1.7' },
     msg: {
       context_token: 'private-context',
       client_id: sent.messageId,
@@ -65,6 +66,91 @@ it.each([{ ret: 0 }, {}, { errcode: 0 }])('polls and sends with optional success
   await adapter.disconnect()
   expect(gateway.ready).toBe(false)
   await expect(gateway.send(account.userId, 'context', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
+})
+it.each([
+  { name: 'image.png', mime: 'image/png', bytes: png, mediaType: 1, type: 2, item: 'image_item', fullUrl: '' },
+  { name: 'demo.mp4', mime: 'video/mp4', bytes: Buffer.from('test video'), mediaType: 2, type: 5, item: 'video_item', fullUrl: 'https://novac2c.cdn.weixin.qq.com/c2c/upload?signature=opaque' },
+  { name: '报告.txt', mime: 'text/plain', bytes: Buffer.from('生成的报告'), mediaType: 3, type: 4, item: 'file_item', fullUrl: undefined },
+])('sends $name as a native iLink message through encrypted CDN upload', async (file) => {
+  let polled = false
+  const uploads: Record<string, unknown>[] = []
+  const messages: Record<string, unknown>[] = []
+  const uploadCdn = vi.fn<typeof fetch>(async (url, init) => {
+    const query = new URL(String(url))
+    const upload = uploads.at(-1)!
+    expect(query.origin + query.pathname).toBe('https://novac2c.cdn.weixin.qq.com/c2c/upload')
+    if (file.fullUrl) {
+      expect(query.href).toBe(file.fullUrl)
+    } else {
+      expect(query.searchParams.get('encrypted_query_param')).toBe('upload-reference')
+      expect(query.searchParams.get('filekey')).toBe(upload.filekey)
+    }
+    expect(init).toMatchObject({ method: 'POST', redirect: 'manual' })
+    expect(new Headers(init?.headers).has('authorization')).toBe(false)
+    const encrypted = Buffer.from(init?.body as Uint8Array)
+    expect(encrypted.length).toBe(upload.filesize)
+    const decipher = createDecipheriv('aes-128-ecb', Buffer.from(String(upload.aeskey), 'hex'), null)
+    expect(Buffer.concat([decipher.update(encrypted), decipher.final()])).toEqual(file.bytes)
+    return new Response(null, { headers: { 'x-encrypted-param': 'download-reference' } })
+  })
+  const gateway = new RealGateway(new Api(async (url, init) => {
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('getupdates')) {
+      if (polled) return pending(init?.signal)
+      polled = true
+      return Response.json({ msgs: [payload()] })
+    }
+    const body = JSON.parse(String(init?.body))
+    if (path.endsWith('getuploadurl')) {
+      uploads.push(body)
+      return Response.json({ upload_param: 'upload-reference', upload_full_url: file.fullUrl })
+    }
+    expect(path).toBe('/ilink/bot/sendmessage')
+    messages.push(body.msg)
+    return Response.json({ ret: 0 })
+  }), undefined, undefined, uploadCdn)
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  const received = vi.fn()
+  await adapter.connect({
+    credentials: { account: JSON.stringify(account) },
+    signal: new AbortController().signal,
+    onEvent: received,
+    log: { info() {}, warn() {}, error() {} },
+  })
+  try {
+    await vi.waitFor(() => expect(received).toHaveBeenCalled())
+    const target = { chatId: account.userId, deliveryKey: 'stable-artifact' }
+    const message = { blocks: [{ kind: 'file' as const, bytes: file.bytes, name: file.name, mime: file.mime }] }
+    const first = await adapter.send(target, message)
+    const second = await adapter.send(target, message)
+    expect(first.messageId).toBe(second.messageId)
+    expect(uploadCdn).toHaveBeenCalledTimes(2)
+    expect(uploads[0]).toMatchObject({
+      to_user_id: account.userId,
+      media_type: file.mediaType,
+      rawsize: file.bytes.length,
+      rawfilemd5: createHash('md5').update(file.bytes).digest('hex'),
+      no_need_thumb: true,
+    })
+    expect(messages[0]).toMatchObject({
+      client_id: first.messageId,
+      to_user_id: account.userId,
+      context_token: 'private-context',
+      item_list: [{
+        type: file.type,
+        [file.item]: {
+          media: {
+            encrypt_query_param: 'download-reference',
+            aes_key: Buffer.from(String(uploads[0]?.aeskey)).toString('base64'),
+            encrypt_type: 1,
+          },
+          ...(file.type === 4 ? { file_name: file.name, len: String(file.bytes.length) } : {}),
+        },
+      }],
+    })
+  } finally {
+    await adapter.disconnect()
+  }
 })
 it.each(['HTTP failure', 'timeout'])('starts with getupdates and recovers from a first-poll %s', async (failure) => {
   const paths: string[] = []

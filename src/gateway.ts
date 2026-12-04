@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { download, type Media } from './media.js'
-import { type Account, Api, baseInfo, WechatError } from './wire.js'
+import { download, upload, type Media, type OutboundFile } from './media.js'
+import { type Account, Api, baseInfo, type Fetch, WechatError } from './wire.js'
 
 export type GatewayState = 'connected' | 'reconnecting' | 'auth-expired'
 
@@ -16,6 +16,7 @@ export interface Gateway {
   stop(): Promise<void>
   download(media: Media, max: number, signal: AbortSignal): ReturnType<typeof download>
   send(user: string, context: string, value: string, id: string): Promise<void>
+  sendFile(user: string, context: string, file: OutboundFile, id: string): Promise<void>
 }
 export class RealGateway implements Gateway {
   ready = false
@@ -28,6 +29,7 @@ export class RealGateway implements Gateway {
     private api = new Api(),
     private warn: (message: string) => void = () => {},
     private wait: typeof delay = delay,
+    private fetchCdn: Fetch = globalThis.fetch,
   ) {}
   private async request(path: string, body: Record<string, unknown>, timeout = 20000) {
     const epoch = this.epoch,
@@ -142,7 +144,17 @@ export class RealGateway implements Gateway {
   download(media: Media, max: number, signal: AbortSignal) {
     return download(media, max, signal)
   }
-  async send(user: string, context: string, value: string, id: string) {
+  send(user: string, context: string, value: string, id: string) {
+    return this.sendItem(user, context, { type: 1, text_item: { text: value } }, id)
+  }
+  async sendFile(user: string, context: string, file: OutboundFile, id: string) {
+    if (!this.ready || user !== this.current?.userId) throw new WechatError('TARGET_UNCONFIRMED')
+    const signal = this.abort.signal
+    const item = await upload(file, user, (body) => this.request('getuploadurl', body), signal, this.fetchCdn)
+    signal.throwIfAborted()
+    await this.sendItem(user, context, item, id)
+  }
+  private async sendItem(user: string, context: string, item: Record<string, unknown>, id: string) {
     if (!this.ready || user !== this.current?.userId) throw new WechatError('TARGET_UNCONFIRMED')
     await this.request('sendmessage', {
       msg: {
@@ -152,7 +164,7 @@ export class RealGateway implements Gateway {
         message_type: 2,
         message_state: 2,
         context_token: context,
-        item_list: [{ type: 1, text_item: { text: value } }],
+        item_list: [item],
       },
     })
   }

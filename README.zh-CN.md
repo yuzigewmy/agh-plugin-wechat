@@ -24,7 +24,7 @@
 
 ## 市场与 Git 安装
 
-官方市场收录后，可从“插件 → 市场”安装。也可使用下方 Git 来源检查、审阅并安装此版本：
+官方市场收录后，可从“插件 → 市场”安装。也可使用下方 Git 来源检查、审阅并安装已发布的版本：
 
 ```sh
 agh plugins add git:https://github.com/yuzigewmy/agh-plugin-wechat.git#v0.1.6
@@ -33,11 +33,11 @@ agh plugins add git:https://github.com/yuzigewmy/agh-plugin-wechat.git#v0.1.6
 发行提交包含完整 `dist/` 和图标。本插件构建需要支持原生扫码绑定会话的 AGH、统一渠道桥和 Extension API ^5.26.0。
 
 
-`@agnes/channel-wechat` 0.1.6。**个人微信（WeChat）** iLink 机器人适配器，不是企业微信，不使用企业 ID、企业应用 Secret 或群 Webhook。需要包含统一渠道桥、Extension API **5.26.0** 的 AGH；提供中文“微信”和英文“WeChat”名称。随包提供本地微信图标，运行时不请求远程图片。
+`@agnes/channel-wechat` 0.1.7。**个人微信（WeChat）** iLink 机器人适配器，不是企业微信，不使用企业 ID、企业应用 Secret 或群 Webhook。需要包含统一渠道桥、Extension API **5.26.0** 的 AGH；提供中文“微信”和英文“WeChat”名称。随包提供本地微信图标，运行时不请求远程图片。
 
 ## 安装
 
-在 AGH 插件页面从本地安装 `agnes-channel-wechat-0.1.6.tgz`，审阅网络、凭据、存储及渠道受管服务权限，信任并启用。默认没有实例，不会自动登录或读取其他软件的微信账号。不需要安装 OpenClaw。
+在 AGH 插件页面从本地安装 `agnes-channel-wechat-0.1.7.tgz`，审阅网络、凭据、存储及渠道受管服务权限，信任并启用。默认没有实例，不会自动登录或读取其他软件的微信账号。不需要安装 OpenClaw。
 
 插件仅声明 `*.weixin.qq.com` 网络和 `secret://wechat/*`、`secret://generic/*` 凭据读取权限。底座继续拥有会话授权、实例配置、绑定、去重、出站回执、停止及卸载清理。插件没有另一套会话数据库，也不直接操作 AGH 凭据文件。
 
@@ -74,7 +74,8 @@ agh plugins add git:https://github.com/yuzigewmy/agh-plugin-wechat.git#v0.1.6
 - 文本入站、AGH 用户新文本和智能体回复出站。出站每段最多 2000 Unicode 字符，长回复分段。
 - 图片、文件、语音和视频：按微信 CDN 协议下载、验证来源并解密，交给 AGH 原生 image/file 准入和附件存储。单消息合计最多 20 MiB、16 个附件。成功文件不会因另一个附件失败而被丢弃；失败显示脱敏原因码。
 - PNG/JPEG 可作为视觉输入；其他格式作为文件。语音有平台转写时保留转写文本；不额外执行 SILK 解码、语音识别或视频理解。不应将“存储成功”等同于模型已理解附件。
-- AGH 用户上传的附件、智能体文件产物出站目前提示“在 AGH 中查看”，不声明已经上传到微信。
+- 智能体交付的图片和 MP4 在微信原生展示，其他产物以文件发送，单个产物最多 20 MiB。AGH 用户上传的附件仍需在 AGH 中查看。
+- 在机器人私聊发送 `/help` 可查询操作指令。
 - 不提供普通微信群、目录同步、话题线程、消息编辑、交互卡片或微信内审批。审批仍在 AGH 中处理。
 
 回复需要最近一次有效入站消息中的 `context_token`，它仅留在传输内存中，不进入模型输入或渠道凭据投影。重启或重新连接后，请先在微信发一条新消息以恢复上下文；平台拒绝或上下文过期时发送会明确失败，不伪造成功。`client_id` 根据底座 deliveryKey 稳定派生，具体去重有效期由微信服务决定，不能承诺永久 exactly-once。

@@ -15,7 +15,7 @@ function validateConfig(config: unknown) {
 
 export const wechatProvider: ChannelProvider = {
   id: 'wechat',
-  version: '0.1.6',
+  version: '0.1.7',
   manifest: manifestJson as ChannelProvider['manifest'],
   configSchema: { type: 'object', additionalProperties: false, properties: {} },
   create({ config }) {

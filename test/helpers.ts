@@ -1,5 +1,5 @@
 import type { Gateway } from '../src/gateway.js'
-import type { Media } from '../src/media.js'
+import type { Media, OutboundFile } from '../src/media.js'
 import type { Account } from '../src/wire.js'
 export const account: Account = {
   botToken: 'synthetic-token',
@@ -40,6 +40,7 @@ export class FakeGateway implements Gateway {
   async send(user: string, context: string, value: string, id: string) {
     this.sent.push({ user, context, value, id })
   }
+  async sendFile(_user: string, _context: string, _file: OutboundFile, _id: string) {}
   async emit(raw: unknown) {
     await this.handler?.(raw)
   }

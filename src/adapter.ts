@@ -156,6 +156,9 @@ export class WechatAdapter implements ChannelAdapter {
       else content.push({ type: 'file', data, name: attachment.name, mimeType: attachment.mime })
     }
     if (!content.length) return null
+    const command = event.attachments.length === 0 && event.chat.type === 'dm'
+      ? /^\/(help|status|new|cancel|preset)(?:\s+(.*))?$/.exec(event.text.trim())
+      : null
     return {
       sessionKey: sessionKeyFor({
         ...context,
@@ -166,7 +169,8 @@ export class WechatAdapter implements ChannelAdapter {
       eventId: event.eventId,
       messageId: event.messageId,
       content,
-      kind: 'message',
+      kind: command ? 'command' : 'message',
+      ...(command ? { command: { name: command[1]!, args: (command[2] ?? '').split(/\s+/).filter(Boolean) } } : {}),
     }
   }
   resolveScope(event: ChannelEvent) {
@@ -237,47 +241,67 @@ export class WechatAdapter implements ChannelAdapter {
       throw new WechatError('TARGET_UNCONFIRMED')
     const epoch = this.epoch,
       context = this.context
-    const value = message.blocks
-      .map((block) => {
-        switch (block.kind) {
-          case 'text':
-            return block.markdown
-          case 'link':
-            return block.title + ' ' + block.url
-          case 'file':
-            return block.name + ' (View in AGH / 请在 AGH 中查看)'
-          case 'table':
-            return [
-              block.title ?? '',
-              block.columns.join(' | '),
-              ...block.rows.map((row) => row.join(' | ')),
-            ].join('\n')
-          case 'card':
-            return block.title + '\n' + block.body
-          case 'approval':
-            return 'Approval is required in AGH / 请在 AGH 中确认审批'
-        }
-        throw new WechatError('BLOCK_UNSUPPORTED')
-      })
-      .filter(Boolean)
-      .join('\n\n')
-    if (!value.trim()) throw new WechatError('EMPTY_MESSAGE')
-    const parts = [...value],
-      key = target.deliveryKey ?? randomUUID()
-    let id = ''
-    for (let offset = 0; offset < parts.length; offset += 2000) {
+    const key = target.deliveryKey ?? randomUUID()
+    const deliveryId = (...part: unknown[]) =>
+      'agh_' + createHash('sha256')
+        .update(JSON.stringify([this.account?.botId, target.chatId, key, ...part]))
+        .digest('hex')
+        .slice(0, 48)
+    const settled = () => {
       if (epoch !== this.epoch || !this.gateway.ready) throw new WechatError('CANCELLED')
-      const part = parts.slice(offset, offset + 2000).join('')
-      id =
-        'agh_' +
-        createHash('sha256')
-          .update(JSON.stringify([this.account?.botId, target.chatId, key, offset, part]))
-          .digest('hex')
-          .slice(0, 48)
-      await this.gateway.send(target.chatId, context, part, id)
-      if (epoch !== this.epoch) throw new WechatError('CANCELLED')
     }
+    let id = '', offset = 0
+    let run: string[] = []
+    const flush = async () => {
+      const parts = [...run.filter(Boolean).join('\n\n')]
+      run = []
+      if (!parts.join('').trim()) return
+      for (let index = 0; index < parts.length; index += 2000) {
+        const part = parts.slice(index, index + 2000).join('')
+        settled()
+        id = deliveryId(offset, part)
+        await this.gateway.send(target.chatId, context, part, id)
+        offset += 2000
+        settled()
+      }
+    }
+    for (const [index, block] of message.blocks.entries()) {
+      if (block.kind === 'file' && block.bytes?.length) {
+        await flush()
+        settled()
+        const digest = createHash('sha256').update(block.bytes).digest('hex')
+        id = deliveryId('file', index, block.name, block.mime, digest)
+        await this.gateway.sendFile(target.chatId, context, { ...block, bytes: block.bytes }, id)
+        settled()
+      } else {
+        run.push(blockText(block))
+      }
+    }
+    await flush()
+    if (!id) throw new WechatError('EMPTY_MESSAGE')
     // iLink acknowledges client_id rather than returning a server message ID.
     return { chatId: target.chatId, messageId: id }
   }
+}
+
+function blockText(block: ChannelMessage['blocks'][number]): string {
+  switch (block.kind) {
+    case 'text':
+      return block.markdown
+    case 'link':
+      return block.title + ' ' + block.url
+    case 'file':
+      return block.name + ' (View in AGH / 请在 AGH 中查看)'
+    case 'table':
+      return [
+        block.title ?? '',
+        block.columns.join(' | '),
+        ...block.rows.map((row) => row.join(' | ')),
+      ].join('\n')
+    case 'card':
+      return block.title + '\n' + block.body
+    case 'approval':
+      return 'Approval is required in AGH / 请在 AGH 中确认审批'
+  }
+  throw new WechatError('BLOCK_UNSUPPORTED')
 }
