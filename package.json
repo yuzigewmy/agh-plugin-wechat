@@ -127,12 +127,12 @@
         "metadata": {
           "displayName": "WeChat channel",
           "summary": "Personal WeChat iLink channel with a local QR login helper. Not WeCom.",
-          "description": "Personal WeChat iLink channel, not WeCom. Setup: 1. Install, trust and enable the plugin. Open Harness Settings, find Extensions and select WeChat QR authorization, then click Open QR authorization. This entry is not the Settings tab in this plugin detail page. 2. In the new tab, request a QR code, scan with personal WeChat and confirm on your phone; enter a verification code if requested. 3. Copy the credential. Under Settings > Permissions > Credentials, create a generic credential and paste the entire JSON as its secret value. 4. Return to an existing session, open its channel button, choose WeChat, select the saved credential for account, save and complete native approval. 5. Send a new message to the WeChat bot contact, refresh chat targets, select the target and confirm binding. Only new messages after binding synchronize. Clear temporary authorization after copying. Use the computer running Harness. No Node command or automatic secret saving is needed. Requires the unified channel bridge and Extension API ^5.8.0.",
+          "description": "Personal WeChat iLink channel. Open an AGH conversation and select Channels → WeChat. Scan the QR code with personal WeChat and confirm on your phone. Enter a verification code if requested. AGH saves the credential and binds the authorized bot chat to this conversation. Send a message to the bot contact in WeChat to start chatting. Existing credentials and the local QR helper remain available. Requires an AGH build with native QR session binding and Extension API ^5.8.0.",
           "locales": {
             "zh-CN": {
               "displayName": "微信渠道",
               "summary": "个人微信 iLink 渠道，提供本机扫码工具；不是企业微信。",
-              "description": "个人微信 iLink 渠道，不是企业微信。配置步骤：① 安装、信任并启用插件后，点击 Harness 左下角“设置”，在“扩展”分组选择“微信扫码授权”，点击“打开扫码授权”；入口不在本插件详情的“设置”标签中。② 在新标签页点击“获取 / 刷新二维码”，用个人微信扫码并在手机确认；需要验证码时按页面提示填写。③ 点击“复制授权凭据”，到“设置 → 权限 → 凭据”新建通用凭据，将整段 JSON 粘贴到密钥值保存，不要拆成多个字段。④ 返回已有会话，点击输入框旁的渠道按钮，选择微信，在 account 中选择刚保存的凭据，保存连接并完成原生审批。⑤ 向扫码后对应的微信机器人联系人发送一条新消息，回到绑定窗口刷新聊天目标，选择并确认绑定。仅同步绑定后的新消息。完成后在授权页点击“清除本次授权”。请在运行 Harness 的同一台电脑打开扫码页；无需执行 Node 命令，插件不会自动保存密钥。需要统一渠道桥与 Extension API ^5.8.0。",
+              "description": "个人微信 iLink 渠道。打开 AGH 会话，在输入框旁选择“渠道绑定 → 微信”。用个人微信扫码并在手机上确认，按需输入验证码。AGH 保存凭据并把对应的微信机器人私聊绑定到当前会话。在微信里给机器人联系人发一条消息即可开始对话。也可以选择已有凭据，或使用本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
               "docsUrl": "https://github.com/lzc970718/agh-plugin-wechat/blob/main/README.zh-CN.md"
             }
           },
@@ -567,12 +567,12 @@
     "metadata": {
       "displayName": "WeChat channel",
       "summary": "Personal WeChat iLink channel with a local QR login helper. Not WeCom.",
-      "description": "Personal WeChat iLink channel, not WeCom. Setup: 1. Install, trust and enable the plugin. Open Harness Settings, find Extensions and select WeChat QR authorization, then click Open QR authorization. This entry is not the Settings tab in this plugin detail page. 2. In the new tab, request a QR code, scan with personal WeChat and confirm on your phone; enter a verification code if requested. 3. Copy the credential. Under Settings > Permissions > Credentials, create a generic credential and paste the entire JSON as its secret value. 4. Return to an existing session, open its channel button, choose WeChat, select the saved credential for account, save and complete native approval. 5. Send a new message to the WeChat bot contact, refresh chat targets, select the target and confirm binding. Only new messages after binding synchronize. Clear temporary authorization after copying. Use the computer running Harness. No Node command or automatic secret saving is needed. Requires the unified channel bridge and Extension API ^5.8.0.",
+      "description": "Personal WeChat iLink channel. Open an AGH conversation and select Channels → WeChat. Scan the QR code with personal WeChat and confirm on your phone. Enter a verification code if requested. AGH saves the credential and binds the authorized bot chat to this conversation. Send a message to the bot contact in WeChat to start chatting. Existing credentials and the local QR helper remain available. Requires an AGH build with native QR session binding and Extension API ^5.8.0.",
       "locales": {
         "zh-CN": {
           "displayName": "微信渠道",
           "summary": "个人微信 iLink 渠道，提供本机扫码工具；不是企业微信。",
-          "description": "个人微信 iLink 渠道，不是企业微信。配置步骤：① 安装、信任并启用插件后，点击 Harness 左下角“设置”，在“扩展”分组选择“微信扫码授权”，点击“打开扫码授权”；入口不在本插件详情的“设置”标签中。② 在新标签页点击“获取 / 刷新二维码”，用个人微信扫码并在手机确认；需要验证码时按页面提示填写。③ 点击“复制授权凭据”，到“设置 → 权限 → 凭据”新建通用凭据，将整段 JSON 粘贴到密钥值保存，不要拆成多个字段。④ 返回已有会话，点击输入框旁的渠道按钮，选择微信，在 account 中选择刚保存的凭据，保存连接并完成原生审批。⑤ 向扫码后对应的微信机器人联系人发送一条新消息，回到绑定窗口刷新聊天目标，选择并确认绑定。仅同步绑定后的新消息。完成后在授权页点击“清除本次授权”。请在运行 Harness 的同一台电脑打开扫码页；无需执行 Node 命令，插件不会自动保存密钥。需要统一渠道桥与 Extension API ^5.8.0。",
+          "description": "个人微信 iLink 渠道。打开 AGH 会话，在输入框旁选择“渠道绑定 → 微信”。用个人微信扫码并在手机上确认，按需输入验证码。AGH 保存凭据并把对应的微信机器人私聊绑定到当前会话。在微信里给机器人联系人发一条消息即可开始对话。也可以选择已有凭据，或使用本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
           "docsUrl": "https://github.com/lzc970718/agh-plugin-wechat/blob/main/README.zh-CN.md"
         }
       },

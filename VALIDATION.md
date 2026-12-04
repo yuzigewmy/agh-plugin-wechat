@@ -1,3 +1,8 @@
+## Native QR session binding
+
+- Node v24.20.0. `npm run typecheck`, `npm test` and `npm run build` passed. The 41 plugin tests exercised QR states, phone verification, timeout, cancellation, compatible credential identity and private chat discovery before the first inbound message.
+- The native QR provider tests use synthetic iLink responses. The real-account QR and outbound message checks remain pending.
+
 ## 0.1.5 authorization navigation verification
 
 - Node v24.20.0 via the AGH toolchain entry. Typecheck and all 36 plugin tests passed.

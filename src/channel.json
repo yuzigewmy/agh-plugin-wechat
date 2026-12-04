@@ -2,6 +2,12 @@
   "id": "wechat",
   "displayName": "微信",
   "version": "0.1.5",
+  "auth": {
+    "modes": ["qr", "credentials"],
+    "default": "qr",
+    "credentialKeys": ["account"],
+    "sessionBinding": true
+  },
   "connection": {
     "modes": [
       "longpoll"

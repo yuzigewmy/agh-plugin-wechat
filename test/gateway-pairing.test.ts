@@ -135,6 +135,92 @@ it('supports QR verification and regional redirects while keeping tokens out of 
   pair.cancel()
   expect(() => pair.exportCredential()).toThrow('NOT_CONFIRMED')
 })
+it('completes native QR authorization through the provider with the existing account format', async () => {
+  const qr = 'https://liteapp.weixin.qq.com/q/synthetic'
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ qrcode: 'opaque-code', qrcode_img_content: qr }))
+    .mockRejectedValueOnce(new DOMException('poll deadline', 'TimeoutError'))
+    .mockResolvedValueOnce(Response.json({ status: 'scaned' }))
+    .mockResolvedValueOnce(Response.json({ status: 'need_verifycode' }))
+    .mockResolvedValueOnce(Response.json({
+      status: 'confirmed',
+      bot_token: account.botToken,
+      ilink_bot_id: account.botId,
+      ilink_user_id: account.userId,
+      baseurl: account.baseUrl,
+    }))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal, log: { info() {}, warn() {}, error() {} },
+    })
+    const initial = await flow.next(signal)
+    expect(initial).toMatchObject({ state: 'qr', qrPayload: qr })
+    expect(await flow.next(signal)).toEqual(initial)
+    expect(await flow.next(signal)).toEqual({ state: 'scanned' })
+    const verify = await flow.next(signal)
+    expect(verify).toMatchObject({ state: 'verify-code', minLength: 4, maxLength: 12 })
+    expect(await flow.next(signal)).toEqual(verify)
+    expect(await flow.submitCode!('abc123', signal)).toEqual(verify)
+    expect(await flow.submitCode!('123456', signal)).toEqual({
+      state: 'completed',
+      credentials: { account: JSON.stringify(account) },
+      accountMeta: { accountId: account.botId },
+    })
+    expect(String(fetcher.mock.lastCall?.[0])).toContain('verify_code=123456')
+    await flow.cancel!()
+    await expect(flow.next(signal)).rejects.toThrow()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it.each([
+  ['expired', { state: 'expired' }],
+  ['binded_redirect', { state: 'failed', code: 'wechat-already-bound' }],
+  ['verify_code_blocked', { state: 'failed', code: 'wechat-verification-blocked' }],
+])('returns a terminal native auth step for %s', async (status, expected) => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({
+      qrcode: 'opaque-code', qrcode_img_content: 'https://liteapp.weixin.qq.com/q/synthetic',
+    }))
+    .mockResolvedValueOnce(Response.json({ status }))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal, log: { info() {}, warn() {}, error() {} },
+    })
+    await flow.next(signal)
+    expect(await flow.next(signal)).toEqual(expected)
+    await flow.cancel!()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it('aborts an in-flight native poll when the Host cancels', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({
+      qrcode: 'opaque-code', qrcode_img_content: 'https://liteapp.weixin.qq.com/q/synthetic',
+    }))
+    .mockImplementationOnce((_url, init) => pending(init?.signal))
+  vi.stubGlobal('fetch', fetcher)
+  const lifetime = new AbortController(),
+    signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal: lifetime.signal, log: { info() {}, warn() {}, error() {} },
+    })
+    await flow.next(signal)
+    const poll = flow.next(signal)
+    const rejected = expect(poll).rejects.toThrow()
+    lifetime.abort()
+    await rejected
+    await flow.cancel!()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 it('refuses QR token exfiltration through a foreign redirect', async () => {
   let calls = 0
   const pair = new Pairing(

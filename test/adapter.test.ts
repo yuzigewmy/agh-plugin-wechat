@@ -1,4 +1,4 @@
-import type { ConnectOptions, MessageEvent } from '@agnes/plugin-runtime/channel-contract'
+import { type ConnectOptions, type MessageEvent, sessionKeyFor } from '@agnes/plugin-runtime/channel-contract'
 import { expect, it, vi } from 'vitest'
 import { WechatAdapter } from '../src/adapter.js'
 import { wechatProvider } from '../src/index.js'
@@ -29,16 +29,28 @@ it('imports original bytes and lossless identity without exposing reply context 
     await adapter.disconnect()
   }
 })
-it('only sends to observed owner using latest context, stable client IDs and Unicode-safe parts', async () => {
+it('discovers the verified owner before receiving messages, and sends only with a valid reply context', async () => {
   const gateway = new FakeGateway(),
     adapter = new WechatAdapter(wechatProvider.manifest, gateway),
     events: MessageEvent[] = []
-  await adapter.connect(options(events))
+  const onStateChange = vi.fn()
+  expect(await adapter.listChats({})).toEqual({ chats: [] })
+  await adapter.connect({ ...options(events), onStateChange })
   const target = { chatId: account.userId, deliveryKey: 'stable' }
   const message = { blocks: [{ kind: 'text' as const, markdown: '好😀'.repeat(1100) }] }
   try {
+    const { chats } = await adapter.listChats({})
+    expect(chats).toEqual([
+      { id: account.userId, chatType: 'dm', routeId: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    ])
+    expect(adapter.accountId).toBe(account.botId)
+    expect(onStateChange).toHaveBeenCalledWith({ status: 'connected', accountId: account.botId })
     await expect(adapter.send(target, message)).rejects.toThrow('TARGET_UNCONFIRMED')
     await gateway.emit(payload())
+    const routing = { tenant: 'tenant', agent: 'default', channel: 'wechat' }
+    expect(adapter.toSession(events[0]!, routing)?.sessionKey).toBe(sessionKeyFor({
+      ...routing, chat: { id: chats[0]!.routeId, type: chats[0]!.chatType },
+    }))
     await gateway.emit({ ...payload(), message_id: '2', context_token: 'new-context' })
     await adapter.send(target, message)
     expect(gateway.sent.map((item) => item.value).join('')).toBe(message.blocks[0]!.markdown)
@@ -55,6 +67,8 @@ it('only sends to observed owner using latest context, stable client IDs and Uni
   } finally {
     await adapter.disconnect()
   }
+  expect(adapter.accountId).toBeUndefined()
+  expect(await adapter.listChats({})).toEqual({ chats: [] })
   await expect(adapter.send(target, message)).rejects.toThrow('TARGET_UNCONFIRMED')
 })
 it('keeps successful attachments when another resource fails and reports no secret details', async () => {
@@ -132,4 +146,11 @@ it('rejects plain secrets in config and exposes multilingual provider identity',
   expect(() => wechatProvider.create({ config: { botToken: 'bad' } })).toThrow()
   expect(wechatProvider.manifest.displayNames).toEqual({ en: 'WeChat', 'zh-CN': '微信' })
   expect(wechatProvider.manifest.credentials.required).toEqual(['account'])
+  const keyOf = (value: unknown) => wechatProvider.credentialAccountKey!({ account: JSON.stringify(value) })
+  const key = keyOf(account)
+  expect(key).toMatch(/^[a-f0-9]{64}$/)
+  expect(keyOf({ ...account, botToken: 'rotated' })).toBe(key)
+  expect(keyOf({ ...account, userId: 'another-owner' })).not.toBe(key)
+  expect(keyOf({ ...account, botId: 'another-bot' })).not.toBe(key)
+  expect(keyOf({ botToken: 'invalid' })).toBeUndefined()
 })

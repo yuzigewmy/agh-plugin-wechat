@@ -1,3 +1,8 @@
+## Unreleased
+
+- Support native QR authorization and session binding in compatible AGH builds, including phone verification when requested.
+- Discover the authorized bot chat after connection validation while preserving existing credential and route identities.
+
 ## 0.1.5
 
 - Document the exact QR settings entry, manual credential saving and session binding in the bilingual plugin detail descriptions and linked guides.

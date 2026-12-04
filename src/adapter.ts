@@ -55,6 +55,7 @@ export class WechatAdapter implements ChannelAdapter {
         (message) => options.log.warn(message),
       )
       if (epoch !== this.epoch || options.signal.aborted) throw new WechatError('CANCELLED')
+      if (this.gateway.ready) options.onStateChange?.({ status: 'connected', accountId: account.botId })
     } catch (error) {
       if (epoch === this.epoch) await this.disconnect()
       throw error
@@ -172,8 +173,24 @@ export class WechatAdapter implements ChannelAdapter {
       raw: {},
     }
   }
+  get accountId() {
+    return this.gateway.ready && !this.abort.signal.aborted ? this.account?.botId : undefined
+  }
   capabilities() {
-    return { ...this.manifest.capabilities }
+    return { ...this.manifest.capabilities, read: { chats: true } }
+  }
+  async listChats({ cursor }: { cursor?: string }) {
+    const account = this.account
+    if (!account || !this.gateway.ready || this.abort.signal.aborted || cursor) return { chats: [] }
+    return {
+      chats: [
+        {
+          id: account.userId,
+          routeId: segment(account.userId),
+          chatType: 'dm' as const,
+        },
+      ],
+    }
   }
   render(node: UINode, context: RenderContext): ChannelMessage | null {
     if (node.kind === 'assistant') return { blocks: [{ kind: 'text', markdown: node.text }] }
