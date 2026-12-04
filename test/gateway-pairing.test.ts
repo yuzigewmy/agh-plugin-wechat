@@ -18,7 +18,16 @@ function pending(signal: AbortSignal | undefined | null): Promise<Response> {
     signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true })
   })
 }
-it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async status => {
+function responseGate() {
+  let resolve!: (response: Response) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<Response>((resolveResponse, rejectResponse) => {
+    resolve = resolveResponse
+    reject = rejectResponse
+  })
+  return { promise, resolve, reject }
+}
+it.each([{ ret: 0 }, {}, { errcode: 0 }])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async (status) => {
   let polls = 0
   const received: unknown[] = [],
     requests: { url: string; body: Record<string, unknown> }[] = []
@@ -57,10 +66,57 @@ it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, commit
   expect(gateway.ready).toBe(false)
   await expect(gateway.send(account.userId, 'context', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
 })
+it.each(['HTTP failure', 'timeout'])('starts with getupdates and recovers from a first-poll %s', async (failure) => {
+  const paths: string[] = []
+  const first = responseGate()
+  const recovered = responseGate()
+  const onStateChange = vi.fn()
+  let polls = 0
+  const gateway = new RealGateway(
+    new Api(async (url, init) => {
+      const path = new URL(String(url)).pathname
+      paths.push(path)
+      if (path.endsWith('getconfig')) return Response.json({ ret: 0 })
+      const response = [first, recovered][polls++]?.promise
+      return response ? Promise.race([response, pending(init?.signal)]) : pending(init?.signal)
+    }),
+  )
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  await adapter.connect({
+    credentials: { account: JSON.stringify(account) },
+    signal: new AbortController().signal,
+    onEvent() {},
+    log: { info() {}, warn() {}, error() {} },
+    onStateChange,
+  })
+  try {
+    expect(paths).toEqual(['/ilink/bot/getupdates'])
+    expect(onStateChange).toHaveBeenLastCalledWith({ status: 'connected', accountId: account.botId })
+    expect(await adapter.listChats({})).toEqual({
+      chats: [{ id: account.userId, routeId: expect.any(String), chatType: 'dm' }],
+    })
+    await expect(
+      adapter.send({ chatId: account.userId }, { blocks: [{ kind: 'text', markdown: 'no reply context yet' }] }),
+    ).rejects.toThrow('TARGET_UNCONFIRMED')
+
+    if (failure === 'timeout') first.reject(new DOMException('Synthetic timeout', 'TimeoutError'))
+    else first.resolve(new Response(null, { status: 503 }))
+    await vi.waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ status: 'reconnecting' }))
+    expect(await adapter.listChats({})).toEqual({ chats: [] })
+    recovered.resolve(Response.json({ ret: 0, msgs: [] }))
+    await vi.waitFor(
+      () => expect(onStateChange).toHaveBeenLastCalledWith({ status: 'connected', accountId: account.botId }),
+      { timeout: 2500 },
+    )
+  } finally {
+    await adapter.disconnect()
+  }
+})
 it.each(['poll', 'send'])(
   'permanently fences an expired account at %s and masks platform text',
   async (stage) => {
     const warn = vi.fn(),
+      onStateChange = vi.fn(),
       gateway = new RealGateway(
         new Api(async (url, init) => {
           if (String(url).endsWith('getconfig')) return Response.json({ ret: 0 })
@@ -70,32 +126,51 @@ it.each(['poll', 'send'])(
               : pending(init?.signal)
           return Response.json({ errcode: -14, errmsg: 'private-token' })
         }),
-        warn,
       )
-    await gateway.start(account, async () => {}, new AbortController().signal)
-    if (stage === 'send')
-      await expect(gateway.send(account.userId, 'c', 'reply', 'id')).rejects.toThrow('AUTH_EXPIRED')
-    await vi.waitFor(() => expect(gateway.ready).toBe(false))
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('private-token')
-    await expect(gateway.send(account.userId, 'c', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
-    await gateway.stop()
+    const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+    await adapter.connect({
+      credentials: { account: JSON.stringify(account) },
+      signal: new AbortController().signal,
+      onEvent() {},
+      log: { info() {}, warn, error() {} },
+      onStateChange,
+    })
+    try {
+      if (stage === 'send')
+        await expect(gateway.send(account.userId, 'c', 'reply', 'id')).rejects.toThrow('AUTH_EXPIRED')
+      await vi.waitFor(() =>
+        expect(onStateChange).toHaveBeenLastCalledWith({ status: 'auth-expired', code: 'token-revoked' }),
+      )
+      expect(await adapter.listChats({})).toEqual({ chats: [] })
+      expect(warn.mock.calls.flat().join(' ')).not.toContain('private-token')
+      await expect(gateway.send(account.userId, 'c', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
+    } finally {
+      await adapter.disconnect()
+    }
   },
 )
-it('aborts an in-flight validation without starting a retired poller', async () => {
-  const stop = new AbortController(),
-    gateway = new RealGateway(new Api(async (_url, init) => pending(init?.signal)))
-  const starting = gateway.start(
-    account,
-    async () => {
-      throw Error('must not run')
-    },
-    stop.signal,
+it('ignores an expired response after the active long poll is cancelled', async () => {
+  const stop = new AbortController()
+  const response = responseGate()
+  const gateway = new RealGateway(
+    new Api(async (url) => (String(url).endsWith('getconfig') ? Response.json({ ret: 0 }) : response.promise)),
   )
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  const onStateChange = vi.fn(),
+    onEvent = vi.fn()
+  await adapter.connect({
+    credentials: { account: JSON.stringify(account) },
+    signal: stop.signal,
+    onEvent,
+    log: { info() {}, warn() {}, error() {} },
+    onStateChange,
+  })
   stop.abort()
-  await expect(starting).rejects.toThrow()
-  expect(gateway.ready).toBe(false)
-  await gateway.stop()
+  response.resolve(Response.json({ ret: -14 }))
+  await adapter.disconnect()
+  expect(onStateChange).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'auth-expired' }))
+  expect(onEvent).not.toHaveBeenCalled()
+  expect(await adapter.listChats({})).toEqual({ chats: [] })
 })
 it('supports QR verification and regional redirects while keeping tokens out of public status', async () => {
   let step = 0
@@ -134,6 +209,92 @@ it('supports QR verification and regional redirects while keeping tokens out of 
   })
   pair.cancel()
   expect(() => pair.exportCredential()).toThrow('NOT_CONFIRMED')
+})
+it('completes native QR authorization through the provider with the existing account format', async () => {
+  const qr = 'https://liteapp.weixin.qq.com/q/synthetic'
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ qrcode: 'opaque-code', qrcode_img_content: qr }))
+    .mockRejectedValueOnce(new DOMException('poll deadline', 'TimeoutError'))
+    .mockResolvedValueOnce(Response.json({ status: 'scaned' }))
+    .mockResolvedValueOnce(Response.json({ status: 'need_verifycode' }))
+    .mockResolvedValueOnce(Response.json({
+      status: 'confirmed',
+      bot_token: account.botToken,
+      ilink_bot_id: account.botId,
+      ilink_user_id: account.userId,
+      baseurl: account.baseUrl,
+    }))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal, log: { info() {}, warn() {}, error() {} },
+    })
+    const initial = await flow.next(signal)
+    expect(initial).toMatchObject({ state: 'qr', qrPayload: qr })
+    expect(await flow.next(signal)).toEqual(initial)
+    expect(await flow.next(signal)).toEqual({ state: 'scanned' })
+    const verify = await flow.next(signal)
+    expect(verify).toMatchObject({ state: 'verify-code', minLength: 4, maxLength: 12 })
+    expect(await flow.next(signal)).toEqual(verify)
+    expect(await flow.submitCode!('abc123', signal)).toEqual(verify)
+    expect(await flow.submitCode!('123456', signal)).toEqual({
+      state: 'completed',
+      credentials: { account: JSON.stringify(account) },
+      accountMeta: { accountId: account.botId },
+    })
+    expect(String(fetcher.mock.lastCall?.[0])).toContain('verify_code=123456')
+    await flow.cancel!()
+    await expect(flow.next(signal)).rejects.toThrow()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it.each([
+  ['expired', { state: 'expired' }],
+  ['binded_redirect', { state: 'failed', code: 'wechat-already-bound' }],
+  ['verify_code_blocked', { state: 'failed', code: 'wechat-verification-blocked' }],
+])('returns a terminal native auth step for %s', async (status, expected) => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({
+      qrcode: 'opaque-code', qrcode_img_content: 'https://liteapp.weixin.qq.com/q/synthetic',
+    }))
+    .mockResolvedValueOnce(Response.json({ status }))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal, log: { info() {}, warn() {}, error() {} },
+    })
+    await flow.next(signal)
+    expect(await flow.next(signal)).toEqual(expected)
+    await flow.cancel!()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it('aborts an in-flight native poll when the Host cancels', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({
+      qrcode: 'opaque-code', qrcode_img_content: 'https://liteapp.weixin.qq.com/q/synthetic',
+    }))
+    .mockImplementationOnce((_url, init) => pending(init?.signal))
+  vi.stubGlobal('fetch', fetcher)
+  const lifetime = new AbortController(),
+    signal = new AbortController().signal
+  try {
+    const flow = await wechatProvider.startAuth!({
+      config: {}, mode: 'qr', signal: lifetime.signal, log: { info() {}, warn() {}, error() {} },
+    })
+    await flow.next(signal)
+    const poll = flow.next(signal)
+    const rejected = expect(poll).rejects.toThrow()
+    lifetime.abort()
+    await rejected
+    await flow.cancel!()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 it('refuses QR token exfiltration through a foreign redirect', async () => {
   let calls = 0

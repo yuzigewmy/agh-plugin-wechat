@@ -1,3 +1,14 @@
+## 0.1.6 release verification
+
+- On macOS with Node v24.20.0, the typecheck, all 44 synthetic plugin tests, the standalone build, and syntax checks for both generated JavaScript entry points passed.
+- The packed artifact loaded and registered against a matching AGH Extension API 5.26.0 checkout. The archive contains the built transport, local helper and its Web assets, documentation, icon, and license notices.
+- The release uses the previously checked native QR and message-poll adapter code. The 0.1.6 verification used synthetic service responses and package loading.
+
+## Native QR session binding
+
+- Node v24.20.0. `npm run typecheck`, `npm test` and `npm run build` passed. The 41 plugin tests exercised QR states, phone verification, timeout, cancellation, compatible credential identity and private chat discovery before the first inbound message.
+- The native QR provider tests use synthetic iLink responses. The real-account QR and outbound message checks remain pending.
+
 ## 0.1.5 authorization navigation verification
 
 - Node v24.20.0 via the AGH toolchain entry. Typecheck and all 36 plugin tests passed.

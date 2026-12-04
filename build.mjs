@@ -37,5 +37,5 @@ for(const result of results)for(const input of Object.keys(result.metafile.input
 }
 notice+='\nWeChat brand icon: assets/wechat.png, user-provided source recorded in PROVENANCE.md. Brand rights remain with their owner.\n'
 await writeFile(join(here,'NOTICE'),notice)
-await writeFile(join(here,'dist/build-info.json'),JSON.stringify({node:process.version,apiRange:'^5.8.0',bridge:'host-owned',bundled:[...seen].sort()},null,2)+'\n')
+await writeFile(join(here,'dist/build-info.json'),JSON.stringify({node:process.version,apiRange:'^5.26.0',bridge:'host-owned',bundled:[...seen].sort()},null,2)+'\n')
 console.log('Built independent WeChat adapter + local QR login helper; no OpenClaw, runner or native binaries')

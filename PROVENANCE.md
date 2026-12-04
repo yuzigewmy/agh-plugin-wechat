@@ -2,6 +2,8 @@
 
 AGH personal-WeChat channel adapter, independently implemented against the public AGH Extension API 5.8.0 and channel bridge. Apache-2.0, 2026-11-06. The standalone Feishu plugin's AGH registration/package layout was reused; no vendor-specific Feishu transport is included.
 
+This fork is maintained at https://github.com/yuzigewmy/agh-plugin-wechat. The original plugin and its Apache-2.0 attribution are available at https://github.com/lzc970718/agh-plugin-wechat. The 0.1.6 release targets AGH's native bot conversation binding on Extension API ^5.26.0.
+
 Primary protocol references: Tencent/openclaw-weixin revision `874637a0dbc24050f72d1385add4fc6170a2d726`, accessed 2026-11-06:
 
 - https://github.com/Tencent/openclaw-weixin

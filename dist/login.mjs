@@ -4707,6 +4707,7 @@ var Pairing = class {
   expires = 0;
   status = "idle";
   image = "";
+  payload = "";
   account;
   pending = false;
   snapshot() {
@@ -4718,44 +4719,48 @@ var Pairing = class {
     this.abort = new AbortController();
     this.code = "";
     this.image = "";
+    this.payload = "";
     this.account = void 0;
     this.expires = 0;
     this.base = OFFICIAL;
     this.status = status;
   }
-  async begin() {
+  async begin({ signal, renderImage = true } = {}) {
     this.cancel();
     const own = this.abort;
-    const result = await this.api.request(OFFICIAL, "ilink/bot/get_bot_qrcode?bot_type=3", own.signal, {
+    const requestSignal = signal ? AbortSignal.any([own.signal, signal]) : own.signal;
+    const result = await this.api.request(OFFICIAL, "ilink/bot/get_bot_qrcode?bot_type=3", requestSignal, {
       local_token_list: []
     });
     const code = text(result.qrcode, 8192), url = new URL(text(result.qrcode_img_content, 8192));
     if (url.protocol !== "https:" || !(url.hostname === "weixin.qq.com" || url.hostname.endsWith(".weixin.qq.com")) || url.username || url.password || url.port)
       throw new WechatError("QR_ORIGIN");
-    const image = await import_qrcode.default.toDataURL(url.href, { width: 280, margin: 2, errorCorrectionLevel: "M" });
-    if (own !== this.abort || own.signal.aborted) throw new WechatError("CANCELLED");
+    const image = renderImage ? await import_qrcode.default.toDataURL(url.href, { width: 280, margin: 2, errorCorrectionLevel: "M" }) : "";
+    if (own !== this.abort || requestSignal.aborted) throw new WechatError("CANCELLED");
     this.code = code;
     this.image = image;
+    this.payload = url.href;
     this.expires = Date.now() + 5 * 6e4;
     this.status = "wait";
     return this.snapshot();
   }
-  async poll(verify) {
+  async poll(verify, { signal, timeoutMs = 4e4 } = {}) {
     const current = this.snapshot();
     if (!["wait", "scaned", "need_verifycode"].includes(current.status) || this.pending) return current;
     if (verify !== void 0 && !/^\d{4,12}$/.test(verify)) throw new WechatError("VERIFY_CODE");
     const own = this.abort;
+    const requestSignal = signal ? AbortSignal.any([own.signal, signal]) : own.signal;
     this.pending = true;
     try {
       const result = await this.api.request(
         this.base,
         `ilink/bot/get_qrcode_status?qrcode=${encodeURIComponent(this.code)}${verify ? "&verify_code=" + encodeURIComponent(verify) : ""}`,
-        own.signal,
+        requestSignal,
         void 0,
         void 0,
-        4e4
+        timeoutMs
       );
-      if (own !== this.abort || own.signal.aborted) throw new WechatError("CANCELLED");
+      if (own !== this.abort || requestSignal.aborted) throw new WechatError("CANCELLED");
       if (result.status === "scaned_but_redirect") {
         this.base = apiOrigin("https://" + text(result.redirect_host, 256));
         this.status = "scaned";
@@ -4769,6 +4774,7 @@ var Pairing = class {
         this.account = value;
         this.status = "confirmed";
         this.image = "";
+        this.payload = "";
         this.code = "";
       } else if (["wait", "scaned", "expired", "need_verifycode", "verify_code_blocked", "binded_redirect"].includes(
         String(result.status)
@@ -4777,6 +4783,7 @@ var Pairing = class {
         if (["expired", "verify_code_blocked", "binded_redirect"].includes(this.status)) {
           this.code = "";
           this.image = "";
+          this.payload = "";
         }
       } else throw new WechatError("QR_RESPONSE");
       return this.snapshot();
@@ -4784,9 +4791,16 @@ var Pairing = class {
       this.pending = false;
     }
   }
+  get qrPayload() {
+    return this.payload;
+  }
+  get confirmedAccount() {
+    return this.snapshot().status === "confirmed" ? this.account : void 0;
+  }
   exportCredential() {
-    if (this.snapshot().status !== "confirmed" || !this.account) throw new WechatError("NOT_CONFIRMED");
-    return JSON.stringify(this.account);
+    const account2 = this.confirmedAccount;
+    if (!account2) throw new WechatError("NOT_CONFIRMED");
+    return JSON.stringify(account2);
   }
 };
 

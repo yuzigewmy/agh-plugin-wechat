@@ -1,4 +1,11 @@
-## 0.1.5
+## 0.1.6
+
+- Support native QR authorization and session binding in compatible AGH builds, including phone verification when requested.
+- Discover the authorized bot chat while preserving existing credential and route identities.
+- Start iLink connections on the message poll and accept supported alternate success responses without a separate configuration probe.
+- Publish from the maintained fork with the existing package ID and declare Extension API ^5.26.0 for native bot conversation binding.
+
+## 0.1.5 (development build)
 
 - Document the exact QR settings entry, manual credential saving and session binding in the bilingual plugin detail descriptions and linked guides.
 
