@@ -18,7 +18,11 @@ function pending(signal: AbortSignal | undefined | null): Promise<Response> {
     signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true })
   })
 }
-it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async status => {
+it.each([
+  [{ ret: 0 }, { ret: 0 }],
+  [{}, { typing_ticket: 'ticket' }],
+  [{ errcode: 0 }, { errcode: 0 }],
+])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async (status, config) => {
   let polls = 0
   const received: unknown[] = [],
     requests: { url: string; body: Record<string, unknown> }[] = []
@@ -30,7 +34,7 @@ it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, commit
       if (++polls === 1) return Response.json({ ...status, msgs: [{ ...payload(), to_user_id: '' }], get_updates_buf: 'opaque-cursor' })
       return pending(init?.signal)
     }
-    return Response.json(path.endsWith('sendmessage') ? status : { ret: 0 })
+    return Response.json(path.endsWith('sendmessage') ? status : config)
   })
   const gateway = new RealGateway(api)
   const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
@@ -56,6 +60,15 @@ it.each([{ ret: 0 }, {}])('polls and sends with optional success code %j, commit
   await adapter.disconnect()
   expect(gateway.ready).toBe(false)
   await expect(gateway.send(account.userId, 'context', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
+})
+it.each([
+  [{}, 'CONFIG_RESPONSE'],
+  [{ ret: 3, typing_ticket: 'ticket' }, 'API'],
+  [{ errcode: -14, errmsg: 'private-token' }, 'AUTH_EXPIRED'],
+])('refuses getconfig response %j at startup', async (config, error) => {
+  const gateway = new RealGateway(new Api(async () => Response.json(config)))
+  await expect(gateway.start(account, async () => {}, new AbortController().signal)).rejects.toThrow(error)
+  expect(gateway.ready).toBe(false)
 })
 it.each(['poll', 'send'])(
   'permanently fences an expired account at %s and masks platform text',

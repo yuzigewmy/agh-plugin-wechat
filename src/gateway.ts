@@ -68,7 +68,9 @@ export class RealGateway implements Gateway {
     this.current = { ...account }
     try {
       const result = await this.request('getconfig', { ilink_user_id: account.userId })
-      if (result.ret !== 0) throw new WechatError('CONFIG_RESPONSE')
+      const hasTypingTicket = typeof result.typing_ticket === 'string' && result.typing_ticket.length > 0
+      if (result.ret !== 0 && result.errcode !== 0 && !hasTypingTicket)
+        throw new WechatError('CONFIG_RESPONSE')
       if (own.signal.aborted || epoch !== this.epoch) throw new WechatError('CANCELLED')
       this.ready = true
       this.task = this.poll(handler, epoch, own.signal)
