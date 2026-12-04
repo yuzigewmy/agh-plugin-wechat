@@ -18,11 +18,16 @@ function pending(signal: AbortSignal | undefined | null): Promise<Response> {
     signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true })
   })
 }
-it.each([
-  [{ ret: 0 }, { ret: 0 }],
-  [{}, { typing_ticket: 'ticket' }],
-  [{ errcode: 0 }, { errcode: 0 }],
-])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async (status, config) => {
+function responseGate() {
+  let resolve!: (response: Response) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<Response>((resolveResponse, rejectResponse) => {
+    resolve = resolveResponse
+    reject = rejectResponse
+  })
+  return { promise, resolve, reject }
+}
+it.each([{ ret: 0 }, {}, { errcode: 0 }])('polls and sends with optional success code %j, committing the cursor and stopping on disconnect', async (status) => {
   let polls = 0
   const received: unknown[] = [],
     requests: { url: string; body: Record<string, unknown> }[] = []
@@ -34,7 +39,7 @@ it.each([
       if (++polls === 1) return Response.json({ ...status, msgs: [{ ...payload(), to_user_id: '' }], get_updates_buf: 'opaque-cursor' })
       return pending(init?.signal)
     }
-    return Response.json(path.endsWith('sendmessage') ? status : config)
+    return Response.json(path.endsWith('sendmessage') ? status : { ret: 0 })
   })
   const gateway = new RealGateway(api)
   const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
@@ -61,19 +66,57 @@ it.each([
   expect(gateway.ready).toBe(false)
   await expect(gateway.send(account.userId, 'context', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
 })
-it.each([
-  [{}, 'CONFIG_RESPONSE'],
-  [{ ret: 3, typing_ticket: 'ticket' }, 'API'],
-  [{ errcode: -14, errmsg: 'private-token' }, 'AUTH_EXPIRED'],
-])('refuses getconfig response %j at startup', async (config, error) => {
-  const gateway = new RealGateway(new Api(async () => Response.json(config)))
-  await expect(gateway.start(account, async () => {}, new AbortController().signal)).rejects.toThrow(error)
-  expect(gateway.ready).toBe(false)
+it.each(['HTTP failure', 'timeout'])('starts with getupdates and recovers from a first-poll %s', async (failure) => {
+  const paths: string[] = []
+  const first = responseGate()
+  const recovered = responseGate()
+  const onStateChange = vi.fn()
+  let polls = 0
+  const gateway = new RealGateway(
+    new Api(async (url, init) => {
+      const path = new URL(String(url)).pathname
+      paths.push(path)
+      if (path.endsWith('getconfig')) return Response.json({ ret: 0 })
+      const response = [first, recovered][polls++]?.promise
+      return response ? Promise.race([response, pending(init?.signal)]) : pending(init?.signal)
+    }),
+  )
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  await adapter.connect({
+    credentials: { account: JSON.stringify(account) },
+    signal: new AbortController().signal,
+    onEvent() {},
+    log: { info() {}, warn() {}, error() {} },
+    onStateChange,
+  })
+  try {
+    expect(paths).toEqual(['/ilink/bot/getupdates'])
+    expect(onStateChange).toHaveBeenLastCalledWith({ status: 'connected', accountId: account.botId })
+    expect(await adapter.listChats({})).toEqual({
+      chats: [{ id: account.userId, routeId: expect.any(String), chatType: 'dm' }],
+    })
+    await expect(
+      adapter.send({ chatId: account.userId }, { blocks: [{ kind: 'text', markdown: 'no reply context yet' }] }),
+    ).rejects.toThrow('TARGET_UNCONFIRMED')
+
+    if (failure === 'timeout') first.reject(new DOMException('Synthetic timeout', 'TimeoutError'))
+    else first.resolve(new Response(null, { status: 503 }))
+    await vi.waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ status: 'reconnecting' }))
+    expect(await adapter.listChats({})).toEqual({ chats: [] })
+    recovered.resolve(Response.json({ ret: 0, msgs: [] }))
+    await vi.waitFor(
+      () => expect(onStateChange).toHaveBeenLastCalledWith({ status: 'connected', accountId: account.botId }),
+      { timeout: 2500 },
+    )
+  } finally {
+    await adapter.disconnect()
+  }
 })
 it.each(['poll', 'send'])(
   'permanently fences an expired account at %s and masks platform text',
   async (stage) => {
     const warn = vi.fn(),
+      onStateChange = vi.fn(),
       gateway = new RealGateway(
         new Api(async (url, init) => {
           if (String(url).endsWith('getconfig')) return Response.json({ ret: 0 })
@@ -83,32 +126,51 @@ it.each(['poll', 'send'])(
               : pending(init?.signal)
           return Response.json({ errcode: -14, errmsg: 'private-token' })
         }),
-        warn,
       )
-    await gateway.start(account, async () => {}, new AbortController().signal)
-    if (stage === 'send')
-      await expect(gateway.send(account.userId, 'c', 'reply', 'id')).rejects.toThrow('AUTH_EXPIRED')
-    await vi.waitFor(() => expect(gateway.ready).toBe(false))
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('private-token')
-    await expect(gateway.send(account.userId, 'c', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
-    await gateway.stop()
+    const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+    await adapter.connect({
+      credentials: { account: JSON.stringify(account) },
+      signal: new AbortController().signal,
+      onEvent() {},
+      log: { info() {}, warn, error() {} },
+      onStateChange,
+    })
+    try {
+      if (stage === 'send')
+        await expect(gateway.send(account.userId, 'c', 'reply', 'id')).rejects.toThrow('AUTH_EXPIRED')
+      await vi.waitFor(() =>
+        expect(onStateChange).toHaveBeenLastCalledWith({ status: 'auth-expired', code: 'token-revoked' }),
+      )
+      expect(await adapter.listChats({})).toEqual({ chats: [] })
+      expect(warn.mock.calls.flat().join(' ')).not.toContain('private-token')
+      await expect(gateway.send(account.userId, 'c', 'no', 'id')).rejects.toThrow('TARGET_UNCONFIRMED')
+    } finally {
+      await adapter.disconnect()
+    }
   },
 )
-it('aborts an in-flight validation without starting a retired poller', async () => {
-  const stop = new AbortController(),
-    gateway = new RealGateway(new Api(async (_url, init) => pending(init?.signal)))
-  const starting = gateway.start(
-    account,
-    async () => {
-      throw Error('must not run')
-    },
-    stop.signal,
+it('ignores an expired response after the active long poll is cancelled', async () => {
+  const stop = new AbortController()
+  const response = responseGate()
+  const gateway = new RealGateway(
+    new Api(async (url) => (String(url).endsWith('getconfig') ? Response.json({ ret: 0 }) : response.promise)),
   )
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  const adapter = new WechatAdapter(wechatProvider.manifest, gateway)
+  const onStateChange = vi.fn(),
+    onEvent = vi.fn()
+  await adapter.connect({
+    credentials: { account: JSON.stringify(account) },
+    signal: stop.signal,
+    onEvent,
+    log: { info() {}, warn() {}, error() {} },
+    onStateChange,
+  })
   stop.abort()
-  await expect(starting).rejects.toThrow()
-  expect(gateway.ready).toBe(false)
-  await gateway.stop()
+  response.resolve(Response.json({ ret: -14 }))
+  await adapter.disconnect()
+  expect(onStateChange).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'auth-expired' }))
+  expect(onEvent).not.toHaveBeenCalled()
+  expect(await adapter.listChats({})).toEqual({ chats: [] })
 })
 it('supports QR verification and regional redirects while keeping tokens out of public status', async () => {
   let step = 0

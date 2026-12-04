@@ -15,7 +15,7 @@ import type {
 import { sessionKeyFor } from '@agnes/plugin-runtime/channel-contract'
 import type { ContentBlock, UINode } from '@agnes/protocol'
 import { ignoredReason, normalize, segment } from './events.js'
-import type { Gateway } from './gateway.js'
+import type { Gateway, GatewayState } from './gateway.js'
 import { imageMime, MAX_ATTACHMENTS, MAX_BYTES } from './media.js'
 import { type Account, credential, WechatError } from './wire.js'
 export class WechatAdapter implements ChannelAdapter {
@@ -41,6 +41,15 @@ export class WechatAdapter implements ChannelAdapter {
     this.abort = new AbortController()
     const epoch = this.epoch
     const own = this.abort
+    const states = {
+      connected: { status: 'connected', accountId: account.botId },
+      reconnecting: { status: 'reconnecting' },
+      'auth-expired': { status: 'auth-expired', code: 'token-revoked' },
+    } as const
+    const reportState = (state: GatewayState) => {
+      if (epoch !== this.epoch || own.signal.aborted || options.signal.aborted) return
+      options.onStateChange?.(states[state])
+    }
     const cancel = () => {
       own.abort()
       void this.disconnect().catch(() => {})
@@ -53,9 +62,10 @@ export class WechatAdapter implements ChannelAdapter {
         (raw) => this.receive(raw, epoch),
         this.abort.signal,
         (message) => options.log.warn(message),
+        reportState,
       )
       if (epoch !== this.epoch || options.signal.aborted) throw new WechatError('CANCELLED')
-      if (this.gateway.ready) options.onStateChange?.({ status: 'connected', accountId: account.botId })
+      if (this.gateway.ready) reportState('connected')
     } catch (error) {
       if (epoch === this.epoch) await this.disconnect()
       throw error

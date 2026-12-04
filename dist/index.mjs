@@ -4859,6 +4859,15 @@ var WechatAdapter = class {
     this.abort = new AbortController();
     const epoch = this.epoch;
     const own = this.abort;
+    const states = {
+      connected: { status: "connected", accountId: account2.botId },
+      reconnecting: { status: "reconnecting" },
+      "auth-expired": { status: "auth-expired", code: "token-revoked" }
+    };
+    const reportState = (state) => {
+      if (epoch !== this.epoch || own.signal.aborted || options.signal.aborted) return;
+      options.onStateChange?.(states[state]);
+    };
     const cancel = () => {
       own.abort();
       void this.disconnect().catch(() => {
@@ -4871,10 +4880,11 @@ var WechatAdapter = class {
         account2,
         (raw) => this.receive(raw, epoch),
         this.abort.signal,
-        (message) => options.log.warn(message)
+        (message) => options.log.warn(message),
+        reportState
       );
       if (epoch !== this.epoch || options.signal.aborted) throw new WechatError("CANCELLED");
-      if (this.gateway.ready) options.onStateChange?.({ status: "connected", accountId: account2.botId });
+      if (this.gateway.ready) reportState("connected");
     } catch (error) {
       if (epoch === this.epoch) await this.disconnect();
       throw error;
@@ -5412,6 +5422,7 @@ var RealGateway = class {
   abort = new AbortController();
   task;
   current;
+  reportState;
   async request(path, body, timeout = 2e4) {
     const epoch = this.epoch, account2 = this.current, signal = this.abort.signal;
     if (!account2 || signal.aborted) throw new WechatError("DISCONNECTED");
@@ -5427,41 +5438,36 @@ var RealGateway = class {
       if (epoch !== this.epoch || signal.aborted) throw new WechatError("CANCELLED");
       return result;
     } catch (error) {
-      if (epoch === this.epoch && error instanceof WechatError && error.code === "AUTH_EXPIRED") {
+      if (epoch === this.epoch && !signal.aborted && error instanceof WechatError && error.code === "AUTH_EXPIRED") {
         this.ready = false;
         this.current = void 0;
         this.abort.abort();
+        this.reportState?.("auth-expired");
         this.warn("WeChat authorization expired; scan again and replace the account credential");
       }
       throw error;
     }
   }
-  async start(account2, handler, signal, warn = this.warn) {
-    this.warn = warn;
-    await this.stop();
+  async start(account2, handler, signal, warn = this.warn, reportState) {
+    const stopped = this.stop();
+    const epoch = this.epoch;
+    await stopped;
     signal.throwIfAborted();
+    if (epoch !== this.epoch) throw new WechatError("CANCELLED");
     this.abort = new AbortController();
-    const own = this.abort, epoch = this.epoch;
+    const own = this.abort;
     const cancel = () => own.abort();
     signal.addEventListener("abort", cancel, { once: true });
     this.removeAbort = () => signal.removeEventListener("abort", cancel);
     this.current = { ...account2 };
-    try {
-      const result = await this.request("getconfig", { ilink_user_id: account2.userId });
-      const hasTypingTicket = typeof result.typing_ticket === "string" && result.typing_ticket.length > 0;
-      if (result.ret !== 0 && result.errcode !== 0 && !hasTypingTicket)
-        throw new WechatError("CONFIG_RESPONSE");
-      if (own.signal.aborted || epoch !== this.epoch) throw new WechatError("CANCELLED");
-      this.ready = true;
-      this.task = this.poll(handler, epoch, own.signal);
-    } catch (error) {
-      if (epoch === this.epoch) await this.stop();
-      throw error;
-    }
+    this.warn = warn;
+    this.reportState = reportState;
+    this.ready = true;
+    this.task = this.poll(handler, epoch, own.signal);
   }
   removeAbort;
   async poll(handler, epoch, signal) {
-    let cursor = "", retry = 1e3;
+    let cursor = "", retry = 1e3, hasPolled = false;
     while (!signal.aborted && epoch === this.epoch) {
       try {
         const result = await this.request("getupdates", { get_updates_buf: cursor }, 4e4);
@@ -5470,7 +5476,11 @@ var RealGateway = class {
         const next = result.get_updates_buf;
         if (next !== void 0 && (typeof next !== "string" || next.length > 262144))
           throw new WechatError("CURSOR");
-        this.ready = true;
+        hasPolled = true;
+        if (!this.ready) {
+          this.ready = true;
+          this.reportState?.("connected");
+        }
         for (const message of result.msgs ?? []) {
           if (signal.aborted || epoch !== this.epoch) return;
           await handler(message);
@@ -5481,8 +5491,11 @@ var RealGateway = class {
         await this.wait(250, void 0, { signal });
       } catch (error) {
         if (signal.aborted || epoch !== this.epoch) return;
-        if (error instanceof WechatError && error.code === "TIMEOUT") continue;
-        this.ready = false;
+        if (hasPolled && error instanceof WechatError && error.code === "TIMEOUT") continue;
+        if (this.ready) {
+          this.ready = false;
+          this.reportState?.("reconnecting");
+        }
         const code = error instanceof WechatError ? error.code : "PROCESSING";
         this.warn(`WeChat long poll unavailable (${code}); retrying with backoff`);
         await this.wait(retry, void 0, { signal }).catch(() => {
@@ -5496,6 +5509,7 @@ var RealGateway = class {
     this.ready = false;
     this.abort.abort();
     this.current = void 0;
+    this.reportState = void 0;
     this.removeAbort?.();
     this.removeAbort = void 0;
     const task = this.task;

@@ -1,6 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { download, type Media } from './media.js'
 import { type Account, Api, baseInfo, WechatError } from './wire.js'
+
+export type GatewayState = 'connected' | 'reconnecting' | 'auth-expired'
+
 export interface Gateway {
   readonly ready: boolean
   start(
@@ -8,6 +11,7 @@ export interface Gateway {
     handler: (raw: unknown) => Promise<void>,
     signal: AbortSignal,
     warn?: (message: string) => void,
+    reportState?: (state: GatewayState) => void,
   ): Promise<void>
   stop(): Promise<void>
   download(media: Media, max: number, signal: AbortSignal): ReturnType<typeof download>
@@ -19,6 +23,7 @@ export class RealGateway implements Gateway {
   private abort = new AbortController()
   private task: Promise<void> | undefined
   private current: Account | undefined
+  private reportState: ((state: GatewayState) => void) | undefined
   constructor(
     private api = new Api(),
     private warn: (message: string) => void = () => {},
@@ -41,10 +46,16 @@ export class RealGateway implements Gateway {
       if (epoch !== this.epoch || signal.aborted) throw new WechatError('CANCELLED')
       return result
     } catch (error) {
-      if (epoch === this.epoch && error instanceof WechatError && error.code === 'AUTH_EXPIRED') {
+      if (
+        epoch === this.epoch &&
+        !signal.aborted &&
+        error instanceof WechatError &&
+        error.code === 'AUTH_EXPIRED'
+      ) {
         this.ready = false
         this.current = undefined
         this.abort.abort()
+        this.reportState?.('auth-expired')
         this.warn('WeChat authorization expired; scan again and replace the account credential')
       }
       throw error
@@ -55,34 +66,29 @@ export class RealGateway implements Gateway {
     handler: (raw: unknown) => Promise<void>,
     signal: AbortSignal,
     warn = this.warn,
+    reportState?: (state: GatewayState) => void,
   ) {
-    this.warn = warn
-    await this.stop()
+    const stopped = this.stop()
+    const epoch = this.epoch
+    await stopped
     signal.throwIfAborted()
+    if (epoch !== this.epoch) throw new WechatError('CANCELLED')
     this.abort = new AbortController()
-    const own = this.abort,
-      epoch = this.epoch
+    const own = this.abort
     const cancel = () => own.abort()
     signal.addEventListener('abort', cancel, { once: true })
     this.removeAbort = () => signal.removeEventListener('abort', cancel)
     this.current = { ...account }
-    try {
-      const result = await this.request('getconfig', { ilink_user_id: account.userId })
-      const hasTypingTicket = typeof result.typing_ticket === 'string' && result.typing_ticket.length > 0
-      if (result.ret !== 0 && result.errcode !== 0 && !hasTypingTicket)
-        throw new WechatError('CONFIG_RESPONSE')
-      if (own.signal.aborted || epoch !== this.epoch) throw new WechatError('CANCELLED')
-      this.ready = true
-      this.task = this.poll(handler, epoch, own.signal)
-    } catch (error) {
-      if (epoch === this.epoch) await this.stop()
-      throw error
-    }
+    this.warn = warn
+    this.reportState = reportState
+    this.ready = true
+    this.task = this.poll(handler, epoch, own.signal)
   }
   private removeAbort: (() => void) | undefined
   private async poll(handler: (raw: unknown) => Promise<void>, epoch: number, signal: AbortSignal) {
     let cursor = '',
-      retry = 1000
+      retry = 1000,
+      hasPolled = false
     while (!signal.aborted && epoch === this.epoch) {
       try {
         const result = await this.request('getupdates', { get_updates_buf: cursor }, 40000)
@@ -93,7 +99,11 @@ export class RealGateway implements Gateway {
         const next = result.get_updates_buf
         if (next !== undefined && (typeof next !== 'string' || next.length > 262144))
           throw new WechatError('CURSOR')
-        this.ready = true
+        hasPolled = true
+        if (!this.ready) {
+          this.ready = true
+          this.reportState?.('connected')
+        }
         for (const message of (result.msgs ?? []) as unknown[]) {
           if (signal.aborted || epoch !== this.epoch) return
           await handler(message)
@@ -105,8 +115,11 @@ export class RealGateway implements Gateway {
         await this.wait(250, undefined, { signal })
       } catch (error) {
         if (signal.aborted || epoch !== this.epoch) return
-        if (error instanceof WechatError && error.code === 'TIMEOUT') continue
-        this.ready = false
+        if (hasPolled && error instanceof WechatError && error.code === 'TIMEOUT') continue
+        if (this.ready) {
+          this.ready = false
+          this.reportState?.('reconnecting')
+        }
         const code = error instanceof WechatError ? error.code : 'PROCESSING'
         this.warn(`WeChat long poll unavailable (${code}); retrying with backoff`)
         await this.wait(retry, undefined, { signal }).catch(() => {})
@@ -119,6 +132,7 @@ export class RealGateway implements Gateway {
     this.ready = false
     this.abort.abort()
     this.current = undefined
+    this.reportState = undefined
     this.removeAbort?.()
     this.removeAbort = undefined
     const task = this.task

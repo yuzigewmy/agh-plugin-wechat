@@ -2,7 +2,7 @@
 
 ## Connect a conversation
 
-Open an AGH conversation and choose **Channels → WeChat** beside the composer. Scan the displayed QR code with personal WeChat, confirm on your phone and enter the verification code if requested. AGH saves the credential and binds the authorized bot chat to this conversation.
+In AGH, open **Plugins → Channels → WeChat** and select **Bind WeChat**. Approve the request in AGH, scan the code with personal WeChat, and confirm on your phone. Enter the verification code if requested. Once binding finishes, select **Enter conversation** on the bot's card to open its dedicated conversation.
 
 Send a message to the WeChat bot contact to start chatting. WeChat provides the reply context in that first inbound message.
 
@@ -10,7 +10,7 @@ Send a message to the WeChat bot contact to start chatting. WeChat provides the 
 
 After installing, trusting and enabling the plugin, open **Settings → Extensions → WeChat QR authorization**. Click **Open QR authorization** to open the plugin's private loopback page in a separate browser tab. No terminal command is needed.
 
-Scan with personal WeChat, confirm on your phone, and enter the verification code if requested. Copy the credential and manually create it under **Settings → Permissions → Credentials**. Select that saved credential in the session's WeChat channel connection dialog, then select a chat target and bind. Clear the temporary authorization after copying. The existing local QR page currently uses Chinese labels.
+Scan with personal WeChat, confirm on your phone, and enter the verification code if requested. Copy the credential and manually create it under **Settings → Permissions → Credentials**. Clear the temporary authorization after copying. The local QR page uses Chinese labels.
 
 The loopback listener stops when you disable, uninstall or replace the plugin. The helper keeps temporary authorization in memory until it expires. Open it on the computer running Harness and use one authorization tab at a time.
 
@@ -40,7 +40,7 @@ Tags resolve to immutable Git commits. Release commits include the complete `dis
 
 ## Use an existing credential
 
-Open an AGH conversation, choose **Channels → WeChat** beside the composer and use the saved-credential connection option. Select the credential, save the connection and complete native approval. Select the authorized bot chat and confirm the binding. You can manage connections from **Plugins → Channels**. Only new messages after binding synchronize.
+In **Plugins → Channels**, select **Manage connection** on the existing WeChat connection to review its saved credential. Use **Bind WeChat** for a new dedicated conversation or **Re-authorize WeChat** to renew the same bot's existing connection.
 
 The standalone helper is available via `node dist/login.mjs` from this repository or an extracted archive. Open the printed loopback URL, scan, copy the entire JSON into one AGH credential and stop the helper. QR availability depends on the account and platform.
 

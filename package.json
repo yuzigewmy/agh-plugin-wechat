@@ -127,12 +127,12 @@
         "metadata": {
           "displayName": "WeChat channel",
           "summary": "Personal WeChat iLink channel with a local QR login helper. Not WeCom.",
-          "description": "Personal WeChat iLink channel. Open an AGH conversation and select Channels → WeChat. Scan the QR code with personal WeChat and confirm on your phone. Enter a verification code if requested. AGH saves the credential and binds the authorized bot chat to this conversation. Send a message to the bot contact in WeChat to start chatting. Existing credentials and the local QR helper remain available. Requires an AGH build with native QR session binding and Extension API ^5.8.0.",
+          "description": "Personal WeChat iLink channel. In AGH, open Plugins → Channels → WeChat, choose Bind WeChat, and approve the request. Scan with personal WeChat and confirm on your phone. Enter a verification code if requested. Once bound, select Enter conversation on the bot card to open its dedicated conversation. Existing credentials and the local QR helper are also available. Requires native QR session binding and Extension API ^5.8.0.",
           "locales": {
             "zh-CN": {
               "displayName": "微信渠道",
               "summary": "个人微信 iLink 渠道，提供本机扫码工具；不是企业微信。",
-              "description": "个人微信 iLink 渠道。打开 AGH 会话，在输入框旁选择“渠道绑定 → 微信”。用个人微信扫码并在手机上确认，按需输入验证码。AGH 保存凭据并把对应的微信机器人私聊绑定到当前会话。在微信里给机器人联系人发一条消息即可开始对话。也可以选择已有凭据，或使用本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
+              "description": "个人微信 iLink 渠道。在 AGH 打开「插件 → 渠道 → 微信」，点击「绑定微信」并批准请求。用个人微信扫码并在手机上确认，按需输入验证码。绑定后可从机器人卡片点击「进入对话」，打开专属会话。也可使用已有凭据或本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
               "docsUrl": "https://github.com/lzc970718/agh-plugin-wechat/blob/main/README.zh-CN.md"
             }
           },
@@ -567,12 +567,12 @@
     "metadata": {
       "displayName": "WeChat channel",
       "summary": "Personal WeChat iLink channel with a local QR login helper. Not WeCom.",
-      "description": "Personal WeChat iLink channel. Open an AGH conversation and select Channels → WeChat. Scan the QR code with personal WeChat and confirm on your phone. Enter a verification code if requested. AGH saves the credential and binds the authorized bot chat to this conversation. Send a message to the bot contact in WeChat to start chatting. Existing credentials and the local QR helper remain available. Requires an AGH build with native QR session binding and Extension API ^5.8.0.",
+      "description": "Personal WeChat iLink channel. In AGH, open Plugins → Channels → WeChat, choose Bind WeChat, and approve the request. Scan with personal WeChat and confirm on your phone. Enter a verification code if requested. Once bound, select Enter conversation on the bot card to open its dedicated conversation. Existing credentials and the local QR helper are also available. Requires native QR session binding and Extension API ^5.8.0.",
       "locales": {
         "zh-CN": {
           "displayName": "微信渠道",
           "summary": "个人微信 iLink 渠道，提供本机扫码工具；不是企业微信。",
-          "description": "个人微信 iLink 渠道。打开 AGH 会话，在输入框旁选择“渠道绑定 → 微信”。用个人微信扫码并在手机上确认，按需输入验证码。AGH 保存凭据并把对应的微信机器人私聊绑定到当前会话。在微信里给机器人联系人发一条消息即可开始对话。也可以选择已有凭据，或使用本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
+          "description": "个人微信 iLink 渠道。在 AGH 打开「插件 → 渠道 → 微信」，点击「绑定微信」并批准请求。用个人微信扫码并在手机上确认，按需输入验证码。绑定后可从机器人卡片点击「进入对话」，打开专属会话。也可使用已有凭据或本机扫码工具。需要支持原生扫码绑定会话的 AGH，以及 Extension API ^5.8.0。",
           "docsUrl": "https://github.com/lzc970718/agh-plugin-wechat/blob/main/README.zh-CN.md"
         }
       },
