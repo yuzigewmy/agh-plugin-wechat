@@ -3,7 +3,7 @@
   "apiRange": "^5.26.0",
   "bridge": "host-owned",
   "bundled": [
-    "@agnes/channel-wechat",
+    "@yuzigewmy/channel-wechat",
     "dijkstrajs",
     "pngjs",
     "qrcode"

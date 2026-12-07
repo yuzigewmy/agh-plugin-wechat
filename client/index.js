@@ -3,7 +3,7 @@ import { Button, SettingsPageDescription, SettingsState, useDocumentLanguage } f
 
 export function apply(ctx) {
   const catalog = { en: { 'wechat.login.title': 'WeChat QR authorization', 'wechat.login.group': 'WeChat' }, 'zh-CN': { 'wechat.login.title': '微信扫码授权', 'wechat.login.group': '微信' } }
-  ctx.locale.register('@agnes/channel-wechat', catalog)
+  ctx.locale.register('@yuzigewmy/channel-wechat', catalog)
   function LoginPage() {
     const zh = useDocumentLanguage() === 'zh-CN'
     const [url, setUrl] = useState(''), [error, setError] = useState(false), [loading, setLoading] = useState(true)

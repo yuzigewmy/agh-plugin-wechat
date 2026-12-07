@@ -53,7 +53,7 @@ it.each([{ ret: 0 }, {}, { errcode: 0 }])('polls and sends with optional success
   )
   const sent = await adapter.send({chatId:account.userId,deliveryKey:'stable-id'}, {blocks:[{kind:'text',markdown:'reply'}]})
   expect(requests.at(-1)?.body).toMatchObject({
-    base_info: { bot_agent: 'AgnesHarness/0.1.7' },
+    base_info: { bot_agent: 'AgnesHarness/0.1.8' },
     msg: {
       context_token: 'private-context',
       client_id: sent.messageId,

@@ -3,7 +3,7 @@ import { createElement as h, useEffect, useState } from "react";
 import { Button, SettingsPageDescription, SettingsState, useDocumentLanguage } from "@agnes/web-ui";
 function apply(ctx) {
   const catalog = { en: { "wechat.login.title": "WeChat QR authorization", "wechat.login.group": "WeChat" }, "zh-CN": { "wechat.login.title": "\u5FAE\u4FE1\u626B\u7801\u6388\u6743", "wechat.login.group": "\u5FAE\u4FE1" } };
-  ctx.locale.register("@agnes/channel-wechat", catalog);
+  ctx.locale.register("@yuzigewmy/channel-wechat", catalog);
   function LoginPage() {
     const zh = useDocumentLanguage() === "zh-CN";
     const [url, setUrl] = useState(""), [error, setError] = useState(false), [loading, setLoading] = useState(true);

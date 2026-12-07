@@ -33,11 +33,11 @@ agh plugins add git:https://github.com/yuzigewmy/agh-plugin-wechat.git#v0.1.6
 发行提交包含完整 `dist/` 和图标。本插件构建需要支持原生扫码绑定会话的 AGH、统一渠道桥和 Extension API ^5.26.0。
 
 
-`@agnes/channel-wechat` 0.1.7。**个人微信（WeChat）** iLink 机器人适配器，不是企业微信，不使用企业 ID、企业应用 Secret 或群 Webhook。需要包含统一渠道桥、Extension API **5.26.0** 的 AGH；提供中文“微信”和英文“WeChat”名称。随包提供本地微信图标，运行时不请求远程图片。
+`@yuzigewmy/channel-wechat` 0.1.8。**个人微信（WeChat）** iLink 机器人适配器，不是企业微信，不使用企业 ID、企业应用 Secret 或群 Webhook。需要包含统一渠道桥、Extension API **5.26.0** 的 AGH；提供中文“微信”和英文“WeChat”名称。随包提供本地微信图标，运行时不请求远程图片。
 
 ## 安装
 
-在 AGH 插件页面从本地安装 `agnes-channel-wechat-0.1.7.tgz`，审阅网络、凭据、存储及渠道受管服务权限，信任并启用。默认没有实例，不会自动登录或读取其他软件的微信账号。不需要安装 OpenClaw。
+在 AGH 插件页面从本地安装 `yuzigewmy-channel-wechat-0.1.8.tgz`，审阅网络、凭据、存储及渠道受管服务权限，信任并启用。默认没有实例，不会自动登录或读取其他软件的微信账号。不需要安装 OpenClaw。
 
 插件仅声明 `*.weixin.qq.com` 网络和 `secret://wechat/*`、`secret://generic/*` 凭据读取权限。底座继续拥有会话授权、实例配置、绑定、去重、出站回执、停止及卸载清理。插件没有另一套会话数据库，也不直接操作 AGH 凭据文件。
 

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-export const VERSION = '0.1.7'
+export const VERSION = '0.1.8'
 export const OFFICIAL = 'https://ilinkai.weixin.qq.com'
 export const CDN = 'https://novac2c.cdn.weixin.qq.com/c2c/'
 export class WechatError extends Error {

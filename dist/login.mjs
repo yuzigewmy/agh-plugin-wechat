@@ -4578,7 +4578,7 @@ var import_qrcode = __toESM(require_lib(), 1);
 
 // src/wire.ts
 import { randomBytes } from "node:crypto";
-var VERSION = "0.1.7";
+var VERSION = "0.1.8";
 var OFFICIAL = "https://ilinkai.weixin.qq.com";
 var WechatError = class extends Error {
   constructor(code) {

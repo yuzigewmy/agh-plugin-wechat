@@ -22,7 +22,7 @@ English | [简体中文](README.zh-CN.md)
 
 ![WeChat](assets/wechat.png)
 
-`@agnes/channel-wechat` **0.1.7**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
+`@yuzigewmy/channel-wechat` **0.1.8**. Personal WeChat iLink channel with a local QR login helper. Not WeCom.
 
 ## Requirements
 

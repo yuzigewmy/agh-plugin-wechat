@@ -1,3 +1,8 @@
+## 0.1.8
+
+- Publish under the `@yuzigewmy` package scope and authorize the
+  repository owner to submit this release to the AGH market.
+
 ## 0.1.7
 
 - Deliver generated images, MP4 videos, and files in WeChat via iLink encrypted media upload.
